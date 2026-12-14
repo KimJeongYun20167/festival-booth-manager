@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>2026 동아리 발표회</title>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
 <style>
 :root {
   color-scheme: light;
@@ -22,7 +20,6 @@
 }
 
 * { box-sizing: border-box; }
-
 [hidden] { display: none !important; }
 
 body {
@@ -156,7 +153,6 @@ textarea {
 }
 
 .status:empty { display: none; }
-
 .error { color: var(--red); }
 .success { color: var(--green); }
 
@@ -171,14 +167,14 @@ textarea {
 
 .qrArea {
   text-align: center;
-  padding: 20px 0;
+  padding: 12px 0 20px;
 }
 
 #qr {
   display: flex;
   justify-content: center;
-  margin: 16px auto;
-  padding: 12px;
+  margin: 16px auto 22px;
+  padding: 16px;
   width: max-content;
   max-width: 100%;
   background: white;
@@ -189,16 +185,24 @@ textarea {
   height: auto;
 }
 
-.lockArea {
-  padding: 32px 0;
-  text-align: center;
+#qrStatus {
+  font-size: 14px;
+  font-weight: 650;
 }
 
-.lockArea svg {
-  width: 42px;
-  height: 42px;
-  color: var(--brown);
-  margin-bottom: 12px;
+#qrGuide {
+  margin: 10px 0 12px;
+  font-size: 14px;
+}
+
+#currentBooth {
+  margin-top: 5px;
+}
+
+.qrPrivacy {
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /* 후기 화면 */
@@ -381,7 +385,6 @@ nav {
 }
 </style>
 </head>
-
 <body>
 
 <main>
@@ -402,7 +405,6 @@ nav {
 
   <section id="loginPage" hidden>
     <header class="header">2026 동아리 발표회</header>
-
     <div class="heading">
       <p class="muted">대전노은고등학교</p>
       <h1>학생 로그인</h1>
@@ -426,13 +428,8 @@ nav {
         autocomplete="off">
     </div>
 
-    <button id="loginBtn" class="primary">
-      로그인
-    </button>
-
-    <p id="loginMessage"
-      class="status"
-      aria-live="polite"></p>
+    <button id="loginBtn" class="primary">로그인</button>
+    <p id="loginMessage" class="status" aria-live="polite"></p>
   </section>
 
   <!-- 학생 앱 -->
@@ -443,23 +440,19 @@ nav {
       <span>2026 동아리 발표회</span>
       <div class="row">
         <span id="studentLabel"></span>
-        <button id="logoutBtn" class="textButton">
-          로그아웃
-        </button>
+        <button id="logoutBtn" class="textButton">로그아웃</button>
       </div>
     </header>
 
-    <p id="globalMessage"
-      class="status"
-      aria-live="polite"></p>
+    <p id="globalMessage" class="status" aria-live="polite"></p>
 
-    <!-- QR 화면 -->
+    <!-- QR 상시 표시 화면 -->
 
     <section id="qrPage">
 
       <div class="heading">
         <div class="row">
-          <h1 id="qrTitle">내 QR</h1>
+          <h1>내 QR</h1>
           <button id="refreshStateBtn" class="textButton">
             상태 새로고침
           </button>
@@ -469,49 +462,26 @@ nav {
 
       <div id="qrAvailable" class="qrArea" hidden>
 
-        <p id="qrStatus" class="success"></p>
+        <p id="qrStatus"></p>
 
         <div id="qr"></div>
 
-        <p id="qrGuide" class="muted"></p>
+        <p id="qrGuide"></p>
 
         <button id="confirmScanBtn" class="primary">
           입장 확인
         </button>
 
-        <p class="small" style="margin-top:10px">
+        <button id="writeReviewBtn" class="primary" hidden>
+          후기 작성하기
+        </button>
+
+        <p class="qrPrivacy">
           개인 QR을 다른 학생에게 공유하지 마세요.
         </p>
 
       </div>
 
-      <div id="qrLocked" class="lockArea" hidden>
-
-        <svg viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round">
-          <rect x="4" y="10"
-            width="16" height="11" rx="2"/>
-          <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-          <path d="M12 14v3"/>
-        </svg>
-
-        <h2 id="lockedTitle">퇴장 QR 비활성화</h2>
-
-        <p id="lockedGuide"
-          class="muted"
-          style="margin-top:8px">
-          체험 후기를 제출해 주세요.
-        </p>
-
-        <button id="writeReviewBtn" class="primary">
-          후기 작성하기
-        </button>
-
-      </div>
     </section>
 
     <!-- 부스 현황 -->
@@ -535,29 +505,21 @@ nav {
     <!-- 방문 내역 -->
 
     <section id="historyPage" hidden>
-
-      <div class="heading">
-        <h1>방문 내역</h1>
-      </div>
+      <div class="heading"><h1>방문 내역</h1></div>
 
       <div class="summary">
-
         <div>
           <p class="small">방문 부스</p>
           <strong id="visitedCount">0</strong>
         </div>
-
         <div>
           <p class="small">작성 완료</p>
           <strong id="reviewedCount">0</strong>
         </div>
-
         <div>
           <p class="small">미작성</p>
-          <strong id="pendingCount"
-            style="color:var(--red)">0</strong>
+          <strong id="pendingCount" style="color:var(--red)">0</strong>
         </div>
-
       </div>
 
       <div id="historyList"></div>
@@ -595,19 +557,14 @@ nav {
         <label for="reviewText" class="reviewLabel">
           부스 체험 후기를 작성해 주세요.
         </label>
-
         <textarea id="reviewText" rows="6"></textarea>
       </div>
 
-      <button id="submitReviewBtn"
-        class="primary"
-        disabled>
+      <button id="submitReviewBtn" class="primary" disabled>
         제출하기
       </button>
 
-      <p id="reviewMessage"
-        class="status"
-        aria-live="polite"></p>
+      <p id="reviewMessage" class="status" aria-live="polite"></p>
 
     </section>
 
@@ -621,10 +578,8 @@ nav {
   <div class="navInner">
 
     <button class="navButton active" data-tab="qr">
-      <svg viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6">
+      <svg viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.6">
         <rect x="3" y="3" width="7" height="7" rx="1"/>
         <rect x="14" y="3" width="7" height="7" rx="1"/>
         <rect x="3" y="14" width="7" height="7" rx="1"/>
@@ -634,10 +589,8 @@ nav {
     </button>
 
     <button class="navButton" data-tab="booths">
-      <svg viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
+      <svg viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.6"
         stroke-linecap="round">
         <circle cx="9" cy="8" r="3"/>
         <path d="M3 20v-3a6 6 0 0 1 12 0v3"/>
@@ -647,10 +600,8 @@ nav {
     </button>
 
     <button class="navButton" data-tab="history">
-      <svg viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
+      <svg viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="1.6"
         stroke-linecap="round">
         <rect x="5" y="4" width="14" height="17" rx="2"/>
         <path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/>
@@ -663,17 +614,12 @@ nav {
 
 <iframe id="gatewayFrame"
   name="festivalStudentGatewayFrame"
-  title="서버 통신"
-  hidden></iframe>
+  title="서버 통신" hidden></iframe>
 
 <script>
 'use strict';
 
-// ========================================
-// 1. 기본 설정
-// ========================================
-
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -704,7 +650,7 @@ let lastStateCheck = 0;
 let lastBoothCheck = 0;
 
 // ========================================
-// 2. 서버 통신
+// 서버 통신
 // ========================================
 
 function api(action, data = {}) {
@@ -738,13 +684,10 @@ function api(action, data = {}) {
     };
 
     Object.entries(params).forEach(([key, value]) => {
-
       const input = document.createElement('input');
-
       input.type = 'hidden';
       input.name = key;
       input.value = String(value ?? '');
-
       form.appendChild(input);
     });
 
@@ -785,10 +728,6 @@ function api(action, data = {}) {
     }
   });
 }
-
-// ========================================
-// 3. 서버 응답 처리
-// ========================================
 
 window.addEventListener('message', event => {
 
@@ -837,7 +776,7 @@ window.addEventListener('message', event => {
 });
 
 // ========================================
-// 4. 공통 화면 기능
+// 공통 화면 관리
 // ========================================
 
 function message(id, text, error = false) {
@@ -861,17 +800,13 @@ function setBusy(value) {
     'refreshBoothsBtn',
     'backReviewBtn'
   ].forEach(id => {
-
     $(id).disabled = value;
-
   });
 
   document.querySelectorAll(
     '.navButton,.historyAction'
   ).forEach(button => {
-
     button.disabled = value;
-
   });
 
   updateReviewControls();
@@ -881,22 +816,19 @@ function showPage(id) {
 
   ['bootPage', 'loginPage', 'appPage']
     .forEach(page => {
-
       $(page).hidden = page !== id;
-
     });
 
   $('navigation').hidden = id !== 'appPage';
 }
 
 // ========================================
-// 5. 로그인 세션
+// 로그인 세션
 // ========================================
 
 function saveSession() {
 
   try {
-
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -905,7 +837,6 @@ function saveSession() {
         expiresAt
       })
     );
-
   } catch (_) {}
 }
 
@@ -925,8 +856,9 @@ function clearSession() {
 
   $('qr').replaceChildren();
   $('qrAvailable').hidden = true;
-  $('qrLocked').hidden = true;
   $('reviewText').value = '';
+  $('currentBooth').textContent = '';
+  $('globalMessage').textContent = '';
 }
 
 function isSessionError(error) {
@@ -960,7 +892,7 @@ function handleError(error, id = 'globalMessage') {
 }
 
 // ========================================
-// 6. 학생 상태 반영
+// 학생 상태 반영
 // ========================================
 
 function acceptState(result) {
@@ -997,7 +929,7 @@ function acceptState(result) {
 }
 
 // ========================================
-// 7. 부스 현황
+// 부스 현황
 // ========================================
 
 function clubInfo(id) {
@@ -1108,7 +1040,7 @@ async function refreshBooths() {
 }
 
 // ========================================
-// 8. 학생 로그인
+// 학생 로그인
 // ========================================
 
 async function login() {
@@ -1192,7 +1124,7 @@ async function login() {
 }
 
 // ========================================
-// 9. 로그인 복원 및 초기 실행
+// 자동 로그인 복원
 // ========================================
 
 async function initialize() {
@@ -1268,9 +1200,7 @@ async function initialize() {
       showTab('qr');
 
       $('studentLabel').textContent = studentId;
-      $('qrTitle').textContent = '내 QR';
       $('qrAvailable').hidden = true;
-      $('qrLocked').hidden = true;
 
       message(
         'globalMessage',
@@ -1304,7 +1234,7 @@ function startApp() {
 }
 
 // ========================================
-// 10. 학생 상태 새로고침
+// 학생 상태 새로고침
 // ========================================
 
 async function refreshState() {
@@ -1321,17 +1251,15 @@ async function refreshState() {
       studentSession: session
     });
 
+    message('globalMessage', '');
+
     acceptState(result);
     saveSession();
-
-    message('globalMessage', '');
 
   } catch (error) {
 
     $('qr').replaceChildren();
-
     $('qrAvailable').hidden = true;
-    $('qrLocked').hidden = true;
 
     handleError(error);
 
@@ -1343,7 +1271,7 @@ async function refreshState() {
 }
 
 // ========================================
-// 11. QR 표시
+// QR 상시 표시
 // ========================================
 
 function renderQR() {
@@ -1351,9 +1279,7 @@ function renderQR() {
   if (!state) return;
 
   $('qr').replaceChildren();
-
   $('qrAvailable').hidden = true;
-  $('qrLocked').hidden = true;
 
   const club = clubInfo(state.currentClubId);
 
@@ -1363,93 +1289,109 @@ function renderQR() {
         (club.boothName ? ' · ' + club.boothName : '')
       : '';
 
+  const status = $('qrStatus');
+  const guide = $('qrGuide');
+  const confirm = $('confirmScanBtn');
+  const reviewBtn = $('writeReviewBtn');
+
+  status.className = 'success';
+  guide.className = 'muted';
+
+  status.textContent = '';
+  guide.textContent = '';
+
+  confirm.hidden = true;
+  reviewBtn.hidden = true;
+
+  // 상태별 안내 및 버튼
+
+  switch (state.state) {
+
+    case 'entry_ready':
+
+      guide.textContent =
+        '입장 시 관리자에게 보여주세요.';
+
+      confirm.textContent = '입장 확인';
+      confirm.hidden = false;
+
+      break;
+
+    case 'review_required':
+
+      status.textContent = '체험 중';
+
+      guide.textContent =
+        '퇴장 전 후기를 작성해 주세요.';
+
+      guide.className = 'error';
+
+      reviewBtn.textContent = '후기 작성하기';
+      reviewBtn.hidden = false;
+
+      break;
+
+    case 'exit_ready':
+
+      status.textContent = '후기 작성 완료';
+
+      guide.textContent =
+        '퇴장 시 관리자에게 보여주세요.';
+
+      confirm.textContent = '퇴장 확인';
+      confirm.hidden = false;
+
+      break;
+
+    case 'pending_reviews':
+
+      status.textContent = '미작성 후기 있음';
+      status.className = 'error';
+
+      guide.textContent =
+        '남은 후기를 작성한 후 입장할 수 있습니다.';
+
+      reviewBtn.textContent = '미작성 후기 확인';
+      reviewBtn.hidden = false;
+
+      break;
+  }
+
+  // 모든 상태에서 동일한 개인 QR 표시
+
   if (
-    state.state === 'entry_ready' ||
-    state.state === 'exit_ready'
+    typeof QRCode === 'undefined' ||
+    !/^[a-f0-9]{64}$/.test(state.qrToken || '')
   ) {
 
-    const exiting = state.state === 'exit_ready';
-
-    $('qrTitle').textContent =
-      exiting ? '퇴장 QR' : '입장 QR';
-
-    $('qrStatus').textContent =
-      exiting ? '후기 작성 완료' : '';
-
-    $('qrGuide').textContent =
-      exiting
-        ? '퇴장 시 관리자에게 보여주세요.'
-        : '입장 시 관리자에게 보여주세요.';
-
-    $('confirmScanBtn').textContent =
-      exiting ? '퇴장 확인' : '입장 확인';
-
-    if (
-      typeof QRCode === 'undefined' ||
-      !/^[a-f0-9]{64}$/.test(state.qrToken || '')
-    ) {
-
-      message(
-        'globalMessage',
-        'QR을 생성하지 못했습니다. 다시 시도해 주세요.',
-        true
-      );
-
-      return;
-    }
-
-    $('qrAvailable').hidden = false;
-
-    const size = Math.min(
-      260,
-      Math.max(160, window.innerWidth - 80)
+    message(
+      'globalMessage',
+      'QR을 불러오지 못했습니다. 상태 새로고침을 눌러 주세요.',
+      true
     );
-
-    new QRCode($('qr'), {
-      text: state.qrToken,
-      width: size,
-      height: size,
-      colorDark: '#20251C',
-      colorLight: '#FFFFFF',
-      correctLevel: QRCode.CorrectLevel.M
-    });
 
     return;
   }
 
-  $('qrLocked').hidden = false;
+  $('qrAvailable').hidden = false;
 
-  if (state.state === 'review_required') {
+  const size = Math.min(
+    260,
+    Math.max(160, window.innerWidth - 90)
+  );
 
-    $('qrTitle').textContent = '체험 중';
-
-    $('lockedTitle').textContent =
-      '퇴장 QR 비활성화';
-
-    $('lockedGuide').textContent =
-      '체험 후기를 제출하면 퇴장 QR이 활성화됩니다.';
-
-    $('writeReviewBtn').textContent =
-      '후기 작성하기';
-
-  } else {
-
-    $('qrTitle').textContent = '입장 제한';
-
-    $('lockedTitle').textContent =
-      '작성하지 않은 후기가 있습니다.';
-
-    $('lockedGuide').textContent =
-      '남은 후기를 제출하면 입장 QR이 활성화됩니다.';
-
-    $('writeReviewBtn').textContent =
-      '미작성 후기 확인';
-
-  }
+  new QRCode($('qr'), {
+    text: state.qrToken,
+    width: size,
+    height: size,
+    colorDark: '#20251C',
+    colorLight: '#FFFFFF',
+    correctLevel: QRCode.CorrectLevel.M
+  });
 }
 
 // ========================================
-// 12. 방문 내역
+// 방문 내역
 // ========================================
 
 function renderHistory() {
@@ -1490,11 +1432,9 @@ function renderHistory() {
     const club = clubInfo(item.clubId);
 
     const row = document.createElement('div');
-
     row.className = 'historyRow';
 
     const info = document.createElement('div');
-
     info.className = 'boothInfo';
 
     info.append(
@@ -1520,25 +1460,20 @@ function renderHistory() {
     button.disabled = busy;
 
     button.addEventListener('click', () => {
-
       void openReview(item.clubId);
-
     });
 
     row.append(info, button);
-
     list.appendChild(row);
   }
 }
 
 // ========================================
-// 13. 후기 임시 저장
+// 후기 임시 저장
 // ========================================
 
 function draftKey(clubId) {
-
   return 'festival_draft_' + studentId + '_' + clubId;
-
 }
 
 function saveDraft() {
@@ -1559,7 +1494,7 @@ function saveDraft() {
 }
 
 // ========================================
-// 14. 후기 제출 조건
+// 후기 작성 조건
 // ========================================
 
 function updateReviewControls() {
@@ -1583,14 +1518,12 @@ function updateReviewControls() {
 
   document.querySelectorAll('.star')
     .forEach(button => {
-
       button.disabled = busy || !editable;
-
     });
 }
 
 // ========================================
-// 15. 별점 표시
+// 별점 표시
 // ========================================
 
 function renderStars() {
@@ -1661,13 +1594,12 @@ function renderStars() {
           const shape = star.querySelector('path');
 
           if (shape) {
-
             shape.setAttribute(
               'fill',
               value <= rating ? 'currentColor' : 'none'
             );
-
           }
+
         });
 
       updateReviewControls();
@@ -1682,7 +1614,7 @@ function renderStars() {
 }
 
 // ========================================
-// 16. 후기 작성 화면 열기
+// 후기 작성 화면 열기
 // ========================================
 
 async function openReview(clubId) {
@@ -1728,8 +1660,6 @@ async function openReview(clubId) {
         ? String(result.review || '')
         : '';
 
-    // 임시 저장된 후기 복원
-
     if (editable) {
 
       try {
@@ -1755,6 +1685,7 @@ async function openReview(clubId) {
         }
 
       } catch (_) {}
+
     }
 
     const club = clubInfo(clubId);
@@ -1793,7 +1724,7 @@ async function openReview(clubId) {
 }
 
 // ========================================
-// 17. 후기 제출
+// 후기 제출
 // ========================================
 
 async function submitReview() {
@@ -1825,21 +1756,17 @@ async function submitReview() {
     });
 
     if (result?.success !== true) {
-
       throw new Error(
         '후기 저장 결과를 확인할 수 없습니다.'
       );
-
     }
 
     acceptState(result);
 
     try {
-
       localStorage.removeItem(
         draftKey(selectedClub)
       );
-
     } catch (_) {}
 
     selectedClub = '';
@@ -1865,7 +1792,7 @@ async function submitReview() {
 }
 
 // ========================================
-// 18. 화면 전환
+// 화면 전환
 // ========================================
 
 function showTab(next) {
@@ -1887,14 +1814,11 @@ function showTab(next) {
       button.classList.toggle('active', active);
 
       if (active) {
-
         button.setAttribute('aria-current', 'page');
-
       } else {
-
         button.removeAttribute('aria-current');
-
       }
+
     });
 
   window.scrollTo(0, 0);
@@ -1928,7 +1852,7 @@ async function navigate(next) {
 }
 
 // ========================================
-// 19. 로그아웃
+// 로그아웃
 // ========================================
 
 async function logout() {
@@ -1942,7 +1866,6 @@ async function logout() {
   }
 
   const old = session;
-
   let warning = '';
 
   try {
@@ -1981,7 +1904,7 @@ async function logout() {
 }
 
 // ========================================
-// 20. 이벤트 연결
+// 이벤트 연결
 // ========================================
 
 $('loginBtn').addEventListener('click', login);
@@ -2008,11 +1931,13 @@ $('submitReviewBtn').addEventListener(
 
 $('writeReviewBtn').addEventListener('click', () => {
 
-  if (state?.state === 'review_required') {
+  if (busy || !state) return;
+
+  if (state.state === 'review_required') {
 
     void openReview(state.currentClubId);
 
-  } else {
+  } else if (state.state === 'pending_reviews') {
 
     showTab('history');
 
@@ -2022,7 +1947,6 @@ $('writeReviewBtn').addEventListener('click', () => {
 $('backReviewBtn').addEventListener('click', () => {
 
   saveDraft();
-
   showTab(reviewReturnTab);
 
 });
@@ -2030,7 +1954,6 @@ $('backReviewBtn').addEventListener('click', () => {
 $('reviewText').addEventListener('input', () => {
 
   updateReviewControls();
-
   saveDraft();
 
 });
@@ -2066,9 +1989,7 @@ document.querySelectorAll('.navButton')
   .forEach(button => {
 
     button.addEventListener('click', () => {
-
       void navigate(button.dataset.tab);
-
     });
 
   });
@@ -2086,19 +2007,19 @@ document.addEventListener('visibilitychange', () => {
     void refreshState();
 
   }
+
 });
 
 window.addEventListener('pagehide', () => {
 
   if (tab === 'review') {
-
     saveDraft();
-
   }
+
 });
 
 // ========================================
-// 21. 앱 시작
+// 앱 시작
 // ========================================
 
 startApp();
