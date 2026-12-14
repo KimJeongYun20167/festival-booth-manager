@@ -1,319 +1,329 @@
-
 <!doctype html>
 <html lang="ko">
 <head>
-
 <meta charset="utf-8">
-
-<meta name="viewport"
- content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 
 <title>2026 동아리 발표회</title>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <style>
-
-:root{
-  color-scheme:light;
-  --bg:#FAFAF5;
-  --text:#30332B;
-  --muted:#626B50;
-  --red:#901D18;
-  --brown:#927D65;
-  --olive:#8D9E6D;
-  --sage:#B1BD93;
-  --line:#D3DABC;
-  --green:#52623D;
+:root {
+  color-scheme: light;
+  --bg: #FAFAF5;
+  --text: #30332B;
+  --muted: #626B50;
+  --red: #901D18;
+  --brown: #927D65;
+  --olive: #8D9E6D;
+  --sage: #B1BD93;
+  --line: #D3DABC;
+  --green: #52623D;
 }
 
-*{box-sizing:border-box}
-
-[hidden]{display:none!important}
-
-body{
-  margin:0;
-  background:var(--bg);
-  color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,
-    "Noto Sans KR",sans-serif;
-  font-size:15px;
-  line-height:1.6;
+* {
+  box-sizing: border-box;
 }
 
-main{
-  max-width:520px;
-  margin:auto;
-  padding:24px 22px 120px;
+[hidden] {
+  display: none !important;
 }
 
-h1,h2,h3,p{margin:0}
-
-h1{
-  font-size:26px;
-  letter-spacing:-.7px;
-  line-height:1.4;
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont,
+    "Noto Sans KR", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
 }
 
-h2{font-size:20px}
-
-h3{font-size:16px}
-
-button,input,textarea{
-  font:inherit;
+main {
+  max-width: 520px;
+  margin: auto;
+  padding: 24px 22px 120px;
 }
 
-button{
-  cursor:pointer;
-  touch-action:manipulation;
+h1,h2,h3,p {
+  margin: 0;
 }
 
-button:disabled{
-  opacity:.45;
-  cursor:not-allowed;
+h1 {
+  font-size: 26px;
+  letter-spacing: -.7px;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+h3 {
+  font-size: 16px;
+}
+
+button,input,textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
 }
 
 button:focus-visible,
 input:focus-visible,
-textarea:focus-visible{
-  outline:2px solid var(--green);
-  outline-offset:3px;
+textarea:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
 }
 
-.header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  border-bottom:1px solid var(--line);
-  padding-bottom:14px;
-  font-size:13px;
-  color:var(--muted);
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  font-size: 13px;
+  color: var(--muted);
 }
 
-.heading{
-  margin:28px 0 22px;
+.heading {
+  margin: 28px 0 22px;
 }
 
-.muted{
-  color:var(--muted);
-  font-size:14px;
+.muted {
+  color: var(--muted);
+  font-size: 14px;
 }
 
-.small{
-  color:var(--muted);
-  font-size:12px;
+.small {
+  color: var(--muted);
+  font-size: 12px;
 }
 
-.field{
-  margin:20px 0;
+.field {
+  margin: 20px 0;
 }
 
-.field label{
-  display:block;
-  margin-bottom:8px;
-  font-weight:650;
+.field label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 650;
 }
 
-input,textarea{
-  width:100%;
-  background:var(--bg);
-  color:var(--text);
-  border:1px solid var(--sage);
-  border-radius:6px;
-  padding:12px;
-  font-size:16px;
+input,textarea {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--sage);
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 16px;
 }
 
-textarea{
-  min-height:120px;
-  resize:vertical;
+textarea {
+  min-height: 120px;
+  resize: vertical;
 }
 
-.primary,.secondary{
-  width:100%;
-  min-height:48px;
-  border-radius:6px;
-  padding:10px 14px;
-  font-weight:650;
-  margin-top:12px;
+.primary,.secondary {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-weight: 650;
+  margin-top: 12px;
 }
 
-.primary{
-  background:var(--olive);
-  border:1px solid var(--olive);
-  color:#20281A;
+.primary {
+  background: var(--olive);
+  border: 1px solid var(--olive);
+  color: #20281A;
 }
 
-.secondary{
-  background:var(--bg);
-  border:1px solid var(--sage);
-  color:var(--text);
+.secondary {
+  background: var(--bg);
+  border: 1px solid var(--sage);
+  color: var(--text);
 }
 
-.textButton{
-  background:none;
-  border:0;
-  padding:8px 0;
-  min-height:44px;
-  color:var(--green);
-  font-size:13px;
+.textButton {
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  min-height: 44px;
+  color: var(--green);
+  font-size: 13px;
 }
 
-.status{
-  margin-top:12px;
-  font-size:13px;
-  color:var(--muted);
-  white-space:pre-line;
-  overflow-wrap:anywhere;
+.status {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
-.status:empty{display:none}
-
-.error{color:var(--red)}
-
-.success{color:var(--green)}
-
-.row{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
+.status:empty {
+  display: none;
 }
 
-.line{
-  border:0;
-  border-top:1px solid var(--line);
-  margin:20px 0;
+.error {
+  color: var(--red);
 }
 
-.qrArea{
-  text-align:center;
-  padding:20px 0;
+.success {
+  color: var(--green);
 }
 
-#qr{
-  display:flex;
-  justify-content:center;
-  margin:16px auto;
-  padding:12px;
-  width:max-content;
-  max-width:100%;
-  background:white;
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-#qr img,#qr canvas{
-  max-width:100%;
-  height:auto;
+.line {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 20px 0;
 }
 
-.lockArea{
-  padding:32px 0;
-  text-align:center;
+.qrArea {
+  text-align: center;
+  padding: 20px 0;
 }
 
-.lockArea svg{
-  width:42px;
-  height:42px;
-  color:var(--brown);
-  margin-bottom:12px;
+#qr {
+  display: flex;
+  justify-content: center;
+  margin: 16px auto;
+  padding: 12px;
+  width: max-content;
+  max-width: 100%;
+  background: white;
 }
 
-.stars{
-  display:flex;
-  justify-content:center;
-  gap:4px;
-  margin:16px 0 8px;
+#qr img,#qr canvas {
+  max-width: 100%;
+  height: auto;
 }
 
-.star{
-  width:48px;
-  height:48px;
-  padding:6px;
-  border:0;
-  background:none;
-  color:var(--olive);
-  font-size:33px;
-  line-height:1;
+.lockArea {
+  padding: 32px 0;
+  text-align: center;
 }
 
-.boothRow,.historyRow{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  padding:16px 0;
-  border-bottom:1px solid var(--line);
+.lockArea svg {
+  width: 42px;
+  height: 42px;
+  color: var(--brown);
+  margin-bottom: 12px;
 }
 
-.boothInfo{
-  flex:1;
-  min-width:0;
-  overflow-wrap:anywhere;
+.stars {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 16px 0 8px;
 }
 
-.boothCount{
-  font-size:23px;
-  color:var(--green);
-  font-weight:700;
-  white-space:nowrap;
+.star {
+  width: 48px;
+  height: 48px;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--olive);
+  font-size: 33px;
+  line-height: 1;
 }
 
-.summary{
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:8px;
-  padding:16px 0;
-  border-bottom:1px solid var(--line);
+.boothRow,.historyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
 }
 
-.summary strong{
-  display:block;
-  font-size:28px;
-  line-height:1.4;
+.boothInfo {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-nav{
-  position:fixed;
-  bottom:0;
-  left:0;
-  right:0;
-  background:var(--bg);
-  border-top:1px solid var(--line);
-  padding:8px 12px
+.boothCount {
+  font-size: 23px;
+  color: var(--green);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.summary strong {
+  display: block;
+  font-size: 28px;
+  line-height: 1.4;
+}
+
+nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding: 8px 12px
     calc(8px + env(safe-area-inset-bottom));
 }
 
-.navInner{
-  max-width:520px;
-  margin:auto;
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
+.navInner {
+  max-width: 520px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
 }
 
-.navButton{
-  border:0;
-  background:none;
-  color:#75634F;
-  min-height:56px;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap:3px;
-  font-size:12px;
+.navButton {
+  border: 0;
+  background: none;
+  color: #75634F;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 12px;
 }
 
-.navButton svg{
-  width:23px;
-  height:23px;
+.navButton svg {
+  width: 23px;
+  height: 23px;
 }
 
-.navButton.active{
-  color:var(--green);
-  font-weight:700;
+.navButton.active {
+  color: var(--green);
+  font-weight: 700;
 }
-
 </style>
 </head>
 
@@ -321,15 +331,20 @@ nav{
 
 <main>
 
+<!-- 로그인 확인 -->
+
 <section id="bootPage">
   <header class="header">
     2026 동아리 발표회
   </header>
+
   <p class="heading muted">
     로그인 정보를 확인하는 중입니다.
   </p>
 </section>
 
+
+<!-- 학생 로그인 -->
 
 <section id="loginPage" hidden>
 
@@ -344,6 +359,7 @@ nav{
 
   <div class="field">
     <label for="studentId">학번</label>
+
     <input id="studentId"
       inputmode="numeric"
       maxlength="5"
@@ -353,6 +369,7 @@ nav{
 
   <div class="field">
     <label for="issuanceCode">개인 발급코드</label>
+
     <input id="issuanceCode"
       type="password"
       maxlength="8"
@@ -370,6 +387,8 @@ nav{
 
 </section>
 
+
+<!-- 학생 앱 -->
 
 <section id="appPage" hidden>
 
@@ -439,7 +458,6 @@ nav{
 
     </div>
 
-
     <div id="qrLocked"
       class="lockArea" hidden>
 
@@ -454,7 +472,6 @@ nav{
           width="16" height="11" rx="2"/>
 
         <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-
         <path d="M12 14v3"/>
 
       </svg>
@@ -528,6 +545,7 @@ nav{
 
       <div>
         <p class="small">미작성</p>
+
         <strong id="pendingCount"
           style="color:var(--red)">0</strong>
       </div>
@@ -582,17 +600,7 @@ nav{
       </label>
 
       <textarea id="reviewText"
-        maxlength="300"
-        placeholder="인상 깊었던 점이나 개선할 점을 작성해 주세요."></textarea>
-
-      <div class="row">
-
-        <p class="small">최소 10자</p>
-
-        <p id="charCount"
-          class="small">0/300자</p>
-
-      </div>
+        placeholder="체험하면서 느낀 점을 작성해 주세요."></textarea>
 
     </div>
 
@@ -611,6 +619,8 @@ nav{
 
 </main>
 
+
+<!-- 하단 메뉴 -->
 
 <nav id="navigation" hidden>
 
@@ -641,7 +651,6 @@ nav{
 
     </button>
 
-
     <button class="navButton"
       data-tab="booths">
 
@@ -662,7 +671,6 @@ nav{
       부스 현황
 
     </button>
-
 
     <button class="navButton"
       data-tab="history">
@@ -697,6 +705,10 @@ nav{
 
 <script>
 'use strict';
+
+// ========================================
+// 기본 설정
+// ========================================
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -766,8 +778,7 @@ function api(action, data = {}) {
 
     Object.entries(params).forEach(([key,value]) => {
 
-      const input =
-        document.createElement('input');
+      const input = document.createElement('input');
 
       input.type = 'hidden';
       input.name = key;
@@ -811,6 +822,7 @@ function api(action, data = {}) {
       clearTimeout(timeout);
       pending = null;
       form.remove();
+
       reject(error);
     }
   });
@@ -822,8 +834,11 @@ window.addEventListener('message', event => {
   let origin;
 
   try {
+
     origin = new URL(event.origin);
+
   } catch (_) {
+
     return;
   }
 
@@ -921,7 +936,8 @@ function showPage(id) {
       $(page).hidden = page !== id;
     });
 
-  $('navigation').hidden = id !== 'appPage';
+  $('navigation').hidden =
+    id !== 'appPage';
 }
 
 
@@ -950,7 +966,9 @@ function clearSession() {
   state = null;
 
   try {
+
     localStorage.removeItem(STORAGE_KEY);
+
   } catch (_) {}
 
   $('qr').replaceChildren();
@@ -1011,10 +1029,12 @@ function acceptState(result) {
   state = result;
 
   if (result.studentId) {
+
     studentId = result.studentId;
   }
 
   if (result.expiresAt) {
+
     expiresAt = result.expiresAt;
   }
 
@@ -1023,7 +1043,6 @@ function acceptState(result) {
   $('studentLabel').textContent = studentId;
 
   renderQR();
-
   renderHistory();
 }
 
@@ -1047,6 +1066,7 @@ async function loadBoothsInternal() {
   const result = await api('boothSnapshot');
 
   if (!Array.isArray(result?.booths)) {
+
     throw new Error('부스 현황 응답 오류');
   }
 
@@ -1071,9 +1091,7 @@ async function loadBoothsInternal() {
     ' · 최대 30초 캐시';
 
   renderBooths();
-
   renderQR();
-
   renderHistory();
 }
 
@@ -1083,7 +1101,6 @@ function makeText(tag, text, className = '') {
   const element = document.createElement(tag);
 
   element.textContent = text;
-
   element.className = className;
 
   return element;
@@ -1191,6 +1208,7 @@ async function login() {
         result?.studentSession || ''
       )
     ) {
+
       throw new Error('학생 인증 응답 오류');
     }
 
@@ -1205,7 +1223,6 @@ async function login() {
     $('issuanceCode').value = '';
 
     showPage('appPage');
-
     showTab('qr');
 
     try {
@@ -1279,7 +1296,6 @@ async function initialize() {
     acceptState(result);
 
     showPage('appPage');
-
     showTab('qr');
 
     try {
@@ -1347,9 +1363,6 @@ async function refreshState() {
     message('globalMessage','');
 
   } catch(error) {
-
-    // 서버 상태를 확인할 수 없는 경우
-    // 이전 QR을 계속 표시하지 않는다.
 
     $('qr').replaceChildren();
 
@@ -1560,7 +1573,7 @@ function renderHistory() {
 
 
 // ========================================
-// 후기 작성
+// 후기 임시 저장
 // ========================================
 
 function draftKey(clubId) {
@@ -1588,14 +1601,27 @@ function saveDraft() {
 }
 
 
+// ========================================
+// 후기 작성 조건
+// 글자 수 제한 없음
+// 별점 및 주관식 필수
+// ========================================
+
 function updateReviewControls() {
+
+  const validRating =
+    Number.isInteger(rating) &&
+    rating >= 1 &&
+    rating <= 5;
+
+  const validReview =
+    Boolean($('reviewText').value.trim());
 
   $('submitReviewBtn').disabled =
     busy ||
     !editable ||
-    rating < 1 ||
-    $('reviewText').value.trim().length < 10 ||
-    $('reviewText').value.trim().length > 300;
+    !validRating ||
+    !validReview;
 
   $('reviewText').disabled =
     busy || !editable;
@@ -1603,13 +1629,15 @@ function updateReviewControls() {
   document.querySelectorAll('.star')
     .forEach(button => {
 
-      button.disabled = busy || !editable;
+      button.disabled =
+        busy || !editable;
     });
-
-  $('charCount').textContent =
-    $('reviewText').value.length + '/300자';
 }
 
+
+// ========================================
+// 별점 표시
+// ========================================
 
 function renderStars() {
 
@@ -1660,6 +1688,10 @@ function renderStars() {
   updateReviewControls();
 }
 
+
+// ========================================
+// 후기 열기
+// ========================================
 
 async function openReview(clubId) {
 
@@ -1715,8 +1747,11 @@ async function openReview(clubId) {
               ? draft.rating
               : 0;
 
+          // 글자 수에 관계없이
+          // 임시 저장된 후기 전체를 복원
+
           $('reviewText').value =
-            String(draft.review || '').slice(0,300);
+            String(draft.review || '');
         }
 
       } catch (_) {}
@@ -1724,17 +1759,23 @@ async function openReview(clubId) {
 
     const club = clubInfo(clubId);
 
-    $('reviewClubName').textContent = club.name;
+    $('reviewClubName').textContent =
+      club.name;
 
-    $('reviewBoothName').textContent = club.boothName;
+    $('reviewBoothName').textContent =
+      club.boothName;
 
     $('submitReviewBtn').textContent =
       result.exists ? '수정 완료' : '후기 제출';
 
-    $('submitReviewBtn').hidden = !editable;
+    $('submitReviewBtn').hidden =
+      !editable;
 
-    message('reviewMessage',
-      editable ? '' : '후기 수정 기간이 종료되었습니다.'
+    message(
+      'reviewMessage',
+      editable
+        ? ''
+        : '후기 수정 기간이 종료되었습니다.'
     );
 
     renderStars();
@@ -1754,20 +1795,30 @@ async function openReview(clubId) {
 }
 
 
+// ========================================
+// 후기 제출
+// ========================================
+
 async function submitReview() {
 
   if (busy || !selectedClub || !editable) {
+
     return;
   }
 
-  const review = $('reviewText').value.trim();
+  const review =
+    $('reviewText').value.trim();
+
+  // 글자 수 제한 제거
+  // 별점과 비어 있지 않은 후기만 검증
 
   if (
+    !Number.isInteger(rating) ||
     rating < 1 ||
     rating > 5 ||
-    review.length < 10 ||
-    review.length > 300
+    !review
   ) {
+
     return;
   }
 
@@ -1780,14 +1831,22 @@ async function submitReview() {
   try {
 
     const result = await api('submitReview',{
+
       studentSession:session,
+
       clubId:selectedClub,
+
       rating,
+
       review
+
     });
 
     if (result.success !== true) {
-      throw new Error('후기 저장 결과를 확인할 수 없습니다.');
+
+      throw new Error(
+        '후기 저장 결과를 확인할 수 없습니다.'
+      );
     }
 
     acceptState(result);
@@ -1806,8 +1865,11 @@ async function submitReview() {
 
     message(
       'globalMessage',
+
       state.state === 'exit_ready'
+
         ? '후기 제출 완료. 퇴장 QR이 활성화되었습니다.'
+
         : '후기가 저장되었습니다.'
     );
 
@@ -1833,7 +1895,8 @@ function showTab(next) {
   ['qr','booths','history','review']
     .forEach(name => {
 
-      $(name + 'Page').hidden = name !== next;
+      $(name + 'Page').hidden =
+        name !== next;
     });
 
   document.querySelectorAll('.navButton')
@@ -1845,9 +1908,16 @@ function showTab(next) {
       button.classList.toggle('active',active);
 
       if (active) {
-        button.setAttribute('aria-current','page');
+
+        button.setAttribute(
+          'aria-current','page'
+        );
+
       } else {
-        button.removeAttribute('aria-current');
+
+        button.removeAttribute(
+          'aria-current'
+        );
       }
     });
 
@@ -1860,6 +1930,7 @@ async function navigate(next) {
   if (busy) return;
 
   if (tab === 'review') {
+
     saveDraft();
   }
 
@@ -1893,6 +1964,7 @@ async function logout() {
   setBusy(true);
 
   if (tab === 'review') {
+
     saveDraft();
   }
 
@@ -1934,12 +2006,16 @@ async function logout() {
 
 
 // ========================================
-// 이벤트
+// 이벤트 연결
 // ========================================
 
-$('loginBtn').addEventListener('click',login);
+$('loginBtn').addEventListener(
+  'click',login
+);
 
-$('logoutBtn').addEventListener('click',logout);
+$('logoutBtn').addEventListener(
+  'click',logout
+);
 
 $('refreshStateBtn').addEventListener(
   'click',refreshState
