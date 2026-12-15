@@ -135,6 +135,18 @@ textarea {
   color: var(--text);
 }
 
+.resumeDetails {
+  margin-bottom: 16px;
+  padding: 18px 0;
+  border-block: 1px solid var(--line);
+}
+
+.resumeStudent {
+  margin: 3px 0 6px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
 .textButton {
   background: none;
   border: 0;
@@ -327,6 +339,40 @@ textarea {
   white-space: nowrap;
 }
 
+.boothOccupancy {
+  flex: 0 0 90px;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.boothOccupancy[data-level="low"] { color: var(--green); }
+.boothOccupancy[data-level="medium"] { color: #865916; }
+.boothOccupancy[data-level="high"] { color: var(--red); }
+
+.boothOccupancy .boothCount { color: inherit; }
+
+.boothMeter {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  width: 100%;
+}
+
+.boothMeterSegment {
+  height: 7px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.boothMeterSegment.filled { background: currentColor; }
+
+.boothOccupancyLabel {
+  font-size: 12px;
+  font-weight: 650;
+}
+
 .summary {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -432,6 +478,25 @@ nav {
     <p id="loginMessage" class="status" aria-live="polite"></p>
   </section>
 
+  <!-- 이전 학생 로그인 정보 -->
+
+  <section id="resumePage" aria-labelledby="resumeHeading" hidden>
+    <header class="header">2026 동아리 발표회</header>
+    <div class="heading">
+      <p class="muted">대전노은고등학교</p>
+      <h1 id="resumeHeading">이전 로그인 정보</h1>
+    </div>
+    <div class="resumeDetails">
+      <p class="muted">저장된 학번</p>
+      <p class="resumeStudent" id="resumeStudentId"></p>
+      <p class="small" id="resumeExpiry"></p>
+    </div>
+    <p class="small">공용 기기에서는 사용 후 로그아웃해 주세요.</p>
+    <button id="continueLoginBtn" class="primary" type="button">학생 화면으로 이동</button>
+    <button id="differentLoginBtn" class="secondary" type="button">다른 학생으로 로그인</button>
+    <p id="resumeMessage" class="status" aria-live="polite"></p>
+  </section>
+
   <!-- 학생 앱 -->
 
   <section id="appPage" hidden>
@@ -498,6 +563,7 @@ nav {
         <p id="boothUpdated" class="small"></p>
       </div>
 
+      <p id="boothMessage" class="status" aria-live="polite"></p>
       <div id="boothList"></div>
 
     </section>
@@ -615,6 +681,8 @@ nav {
 <iframe id="gatewayFrame"
   name="festivalStudentGatewayFrame"
   title="서버 통신" hidden></iframe>
+<iframe name="festivalBoothGatewayFrame"
+  title="부스 현황 통신" hidden></iframe>
 
 <script>
 'use strict';
@@ -630,8 +698,9 @@ const STORAGE_KEY = 'festival_student_session_v3';
 
 const $ = id => document.getElementById(id);
 
-let pending = null;
+const pending = new Map();
 let session = '';
+let resumeSession = null;
 let studentId = '';
 let expiresAt = 0;
 let state = null;
@@ -640,6 +709,8 @@ let tab = 'qr';
 
 let booths = [];
 let boothMap = new Map();
+let renderedQRToken = '';
+let renderedQRSize = 0;
 
 let selectedClub = '';
 let rating = 0;
@@ -655,7 +726,12 @@ let lastBoothCheck = 0;
 
 function api(action, data = {}) {
 
-  if (pending) {
+  // 부스 현황 조회가 학생 상태 확인이나 후기 요청을 막지 않도록 한다.
+  const target = action === 'boothSnapshot'
+    ? 'festivalBoothGatewayFrame'
+    : 'festivalStudentGatewayFrame';
+
+  if (pending.has(target)) {
     return Promise.reject(
       new Error('이전 요청을 처리 중입니다.')
     );
@@ -674,7 +750,7 @@ function api(action, data = {}) {
 
     form.method = 'POST';
     form.action = API_URL;
-    form.target = 'festivalStudentGatewayFrame';
+    form.target = target;
     form.hidden = true;
 
     const params = {
@@ -695,9 +771,9 @@ function api(action, data = {}) {
 
     const timeout = setTimeout(() => {
 
-      if (pending?.requestId !== requestId) return;
+      if (pending.get(target)?.requestId !== requestId) return;
 
-      pending = null;
+      pending.delete(target);
       form.remove();
 
       reject(
@@ -706,13 +782,14 @@ function api(action, data = {}) {
 
     }, 30000);
 
-    pending = {
+    pending.set(target, {
+      target,
       requestId,
       resolve,
       reject,
       form,
       timeout
-    };
+    });
 
     try {
 
@@ -721,7 +798,7 @@ function api(action, data = {}) {
     } catch (error) {
 
       clearTimeout(timeout);
-      pending = null;
+      pending.delete(target);
       form.remove();
       reject(error);
 
@@ -752,16 +829,14 @@ window.addEventListener('message', event => {
 
   const data = event.data;
 
-  if (
-    !pending ||
-    !data ||
-    data.type !== 'FESTIVAL_GATEWAY_RESPONSE' ||
-    data.requestId !== pending.requestId
-  ) return;
+  if (data?.type !== 'FESTIVAL_GATEWAY_RESPONSE') return;
 
-  const current = pending;
+  const current = [...pending.values()].find(
+    request => request.requestId === data.requestId
+  );
+  if (!current) return;
 
-  pending = null;
+  pending.delete(current.target);
 
   clearTimeout(current.timeout);
   current.form.remove();
@@ -793,11 +868,12 @@ function setBusy(value) {
 
   [
     'loginBtn',
+    'continueLoginBtn',
+    'differentLoginBtn',
     'logoutBtn',
     'refreshStateBtn',
     'confirmScanBtn',
     'writeReviewBtn',
-    'refreshBoothsBtn',
     'backReviewBtn'
   ].forEach(id => {
     $(id).disabled = value;
@@ -814,7 +890,7 @@ function setBusy(value) {
 
 function showPage(id) {
 
-  ['bootPage', 'loginPage', 'appPage']
+  ['bootPage', 'loginPage', 'resumePage', 'appPage']
     .forEach(page => {
       $(page).hidden = page !== id;
     });
@@ -843,9 +919,12 @@ function saveSession() {
 function clearSession() {
 
   session = '';
+  resumeSession = null;
   studentId = '';
   expiresAt = 0;
   state = null;
+  renderedQRToken = '';
+  renderedQRSize = 0;
   selectedClub = '';
   rating = 0;
   editable = true;
@@ -856,6 +935,10 @@ function clearSession() {
 
   $('qr').replaceChildren();
   $('qrAvailable').hidden = true;
+  $('studentLabel').textContent = '';
+  $('resumeStudentId').textContent = '';
+  $('resumeExpiry').textContent = '';
+  $('historyList').replaceChildren();
   $('reviewText').value = '';
   $('currentBooth').textContent = '';
   $('globalMessage').textContent = '';
@@ -868,19 +951,16 @@ function isSessionError(error) {
   );
 }
 
+function showExpiredLogin() {
+  clearSession();
+  showPage('loginPage');
+  message('loginMessage', '로그인 시간이 만료되었습니다. 다시 로그인하세요.', true);
+}
+
 function handleError(error, id = 'globalMessage') {
 
   if (isSessionError(error)) {
-
-    clearSession();
-    showPage('loginPage');
-
-    message(
-      'loginMessage',
-      '로그인 시간이 만료되었습니다. 다시 로그인하세요.',
-      true
-    );
-
+    showExpiredLogin();
     return;
   }
 
@@ -966,11 +1046,10 @@ async function loadBoothsInternal() {
         minute: '2-digit',
         second: '2-digit'
       }
-    ) +
-    ' · 최대 30초 캐시';
+    );
 
   renderBooths();
-  renderQR();
+  renderCurrentBooth();
   renderHistory();
 }
 
@@ -982,6 +1061,51 @@ function makeText(tag, text, className = '') {
   element.className = className;
 
   return element;
+}
+
+function renderBoothOccupancy(currentCount) {
+  const value = String(currentCount ?? '').trim();
+  const count = /^\d+$/.test(value) ? Number(value) : NaN;
+  const known = Number.isSafeInteger(count);
+  let level = 'unknown';
+  let label = '인원 미확인';
+  let filled = 0;
+
+  if (known && count >= 10) {
+    level = 'high';
+    label = '혼잡';
+    filled = 3;
+  } else if (known && count >= 5) {
+    level = 'medium';
+    label = '보통';
+    filled = 2;
+  } else if (known) {
+    level = 'low';
+    label = '여유';
+    filled = count > 0 ? 1 : 0;
+  }
+
+  const occupancy = document.createElement('div');
+  occupancy.className = 'boothOccupancy';
+  occupancy.dataset.level = level;
+
+  const meter = document.createElement('div');
+  meter.className = 'boothMeter';
+  meter.setAttribute('aria-hidden', 'true');
+
+  for (let index = 0; index < 3; index++) {
+    const segment = document.createElement('span');
+    segment.className = 'boothMeterSegment';
+    segment.classList.toggle('filled', index < filled);
+    meter.appendChild(segment);
+  }
+
+  occupancy.append(
+    makeText('span', known ? count + '명' : '—', 'boothCount'),
+    meter,
+    makeText('span', label, 'boothOccupancyLabel')
+  );
+  return occupancy;
 }
 
 function renderBooths() {
@@ -1003,14 +1127,7 @@ function renderBooths() {
       makeText('p', booth.boothName, 'muted')
     );
 
-    row.append(
-      info,
-      makeText(
-        'span',
-        booth.currentCount + '명',
-        'boothCount'
-      )
-    );
+    row.append(info, renderBoothOccupancy(booth.currentCount));
 
     list.appendChild(row);
   }
@@ -1018,23 +1135,25 @@ function renderBooths() {
 
 async function refreshBooths() {
 
-  if (busy || !session) return;
+  const button = $('refreshBoothsBtn');
+  if (button.disabled || !session) return;
 
-  setBusy(true);
+  button.disabled = true;
+  message('boothMessage', '부스 현황을 불러오는 중입니다.');
 
   try {
 
     await loadBoothsInternal();
 
-    message('globalMessage', '');
+    message('boothMessage', '');
 
   } catch (error) {
 
-    handleError(error);
+    message('boothMessage', String(error.message || error), true);
 
   } finally {
 
-    setBusy(false);
+    button.disabled = false;
 
   }
 }
@@ -1042,6 +1161,27 @@ async function refreshBooths() {
 // ========================================
 // 학생 로그인
 // ========================================
+
+function validExpiry(value) {
+  return Number.isFinite(value) && value > Date.now() &&
+    Number.isFinite(new Date(value).getTime());
+}
+
+function validStudentSession(value) {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
+}
+
+function enterStudentApp(result, token) {
+  acceptState(result);
+  session = token;
+  resumeSession = null;
+  saveSession();
+  $('issuanceCode').value = '';
+  message('loginMessage', '');
+  showPage('appPage');
+  showTab('qr');
+  void refreshBooths();
+}
 
 async function login() {
 
@@ -1078,39 +1218,12 @@ async function login() {
       issuanceCode: code
     });
 
-    if (
-      !/^[a-f0-9]{64}$/i.test(
-        result?.studentSession || ''
-      )
-    ) {
+    if (!validStudentSession(result?.studentSession) ||
+      result.studentId !== id || !validExpiry(result.expiresAt)) {
       throw new Error('학생 인증 응답 오류');
     }
 
-    session = result.studentSession;
-    studentId = result.studentId;
-    expiresAt = result.expiresAt;
-
-    acceptState(result);
-    saveSession();
-
-    $('issuanceCode').value = '';
-
-    showPage('appPage');
-    showTab('qr');
-
-    try {
-
-      await loadBoothsInternal();
-
-    } catch (_) {
-
-      message(
-        'globalMessage',
-        '부스 이름을 불러오지 못했습니다. 다시 조회해 주세요.',
-        true
-      );
-
-    }
+    enterStudentApp(result, result.studentSession);
 
   } catch (error) {
 
@@ -1127,110 +1240,78 @@ async function login() {
 // 자동 로그인 복원
 // ========================================
 
-async function initialize() {
-
-  showPage('bootPage');
-
-  $('bootMessage').textContent =
-    '로그인 정보를 확인하는 중입니다.';
-
-  $('bootRetryBtn').hidden = true;
-
-  let saved = null;
-
+function readStoredSession() {
   try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  } catch (_) {
+    return null;
+  }
+}
 
-    saved = JSON.parse(
-      localStorage.getItem(STORAGE_KEY) || 'null'
-    );
-
-  } catch (_) {}
-
+function initialize() {
+  const saved = readStoredSession();
   if (
-    !saved ||
-    !/^[a-f0-9]{64}$/i.test(saved.session || '') ||
-    !Number.isFinite(saved.expiresAt) ||
-    saved.expiresAt <= Date.now()
+    !validStudentSession(saved?.session) ||
+    typeof saved.studentId !== 'string' ||
+    !/^\d{5}$/.test(saved.studentId) ||
+    !validExpiry(saved.expiresAt)
   ) {
-
     clearSession();
     showPage('loginPage');
-
     return;
   }
 
-  session = saved.session;
-  studentId = saved.studentId;
-  expiresAt = saved.expiresAt;
+  resumeSession = saved;
+  $('resumeStudentId').textContent = saved.studentId[0] + '**' + saved.studentId.slice(-2);
+  $('resumeExpiry').textContent = '로그인 만료: ' +
+    new Date(saved.expiresAt).toLocaleString('ko-KR', {
+      month: 'long',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'Asia/Seoul'
+    });
+  message('resumeMessage', '');
+  showPage('resumePage');
+}
+
+async function continueStudentLogin() {
+  if (busy || !resumeSession) return;
+
+  const saved = resumeSession;
+  if (!validExpiry(saved.expiresAt)) {
+    showExpiredLogin();
+    return;
+  }
 
   setBusy(true);
-
+  message('resumeMessage', '로그인 정보를 확인하는 중입니다.');
   try {
-
-    const result = await api('studentState', {
-      studentSession: session
-    });
-
-    acceptState(result);
-    saveSession();
-
-    showPage('appPage');
-    showTab('qr');
-
-    try {
-      await loadBoothsInternal();
-    } catch (_) {}
-
-  } catch (error) {
-
-    if (isSessionError(error)) {
-
-      clearSession();
-      showPage('loginPage');
-
-      message(
-        'loginMessage',
-        '다시 로그인해 주세요.',
-        true
-      );
-
-    } else {
-
-      showPage('appPage');
-      showTab('qr');
-
-      $('studentLabel').textContent = studentId;
-      $('qrAvailable').hidden = true;
-
-      message(
-        'globalMessage',
-        '상태를 확인하지 못했습니다. 상태 새로고침을 눌러 주세요.',
-        true
-      );
+    const result = await api('studentState', { studentSession: saved.session });
+    if (result?.studentId !== saved.studentId || !validExpiry(result.expiresAt)) {
+      showExpiredLogin();
+      return;
     }
-
+    enterStudentApp(result, saved.session);
+  } catch (error) {
+    if (isSessionError(error)) {
+      showExpiredLogin();
+    } else {
+      message('resumeMessage', '로그인 정보를 확인하지 못했습니다. 다시 시도하세요.', true);
+    }
   } finally {
-
     setBusy(false);
-
   }
 }
 
 function startApp() {
-
-  initialize().catch(error => {
-
-    busy = false;
-
+  try {
+    initialize();
+  } catch (error) {
     showPage('bootPage');
-
-    $('bootMessage').textContent =
-      '페이지를 시작하지 못했습니다. ' +
-      String(error.message || error);
-
+    $('bootMessage').textContent = '페이지를 시작하지 못했습니다. ' + String(error.message || error);
     $('bootRetryBtn').hidden = false;
-
-  });
+  }
 }
 
 // ========================================
@@ -1274,12 +1355,8 @@ async function refreshState() {
 // QR 상시 표시
 // ========================================
 
-function renderQR() {
-
+function renderCurrentBooth() {
   if (!state) return;
-
-  $('qr').replaceChildren();
-  $('qrAvailable').hidden = true;
 
   const club = clubInfo(state.currentClubId);
 
@@ -1288,6 +1365,13 @@ function renderQR() {
       ? club.name +
         (club.boothName ? ' · ' + club.boothName : '')
       : '';
+}
+
+function renderQR() {
+
+  if (!state) return;
+
+  renderCurrentBooth();
 
   const status = $('qrStatus');
   const guide = $('qrGuide');
@@ -1363,6 +1447,8 @@ function renderQR() {
     typeof QRCode === 'undefined' ||
     !/^[a-f0-9]{64}$/.test(state.qrToken || '')
   ) {
+    $('qr').replaceChildren();
+    $('qrAvailable').hidden = true;
 
     message(
       'globalMessage',
@@ -1373,21 +1459,31 @@ function renderQR() {
     return;
   }
 
-  $('qrAvailable').hidden = false;
-
+  const qr = $('qr');
   const size = Math.min(
     260,
     Math.max(160, window.innerWidth - 90)
   );
 
-  new QRCode($('qr'), {
-    text: state.qrToken,
-    width: size,
-    height: size,
-    colorDark: '#20251C',
-    colorLight: '#FFFFFF',
-    correctLevel: QRCode.CorrectLevel.M
-  });
+  if (
+    !qr.firstChild ||
+    renderedQRToken !== state.qrToken ||
+    renderedQRSize !== size
+  ) {
+    $('qrAvailable').hidden = true;
+    qr.replaceChildren();
+    new QRCode(qr, {
+      text: state.qrToken,
+      width: size,
+      height: size,
+      colorDark: '#20251C',
+      colorLight: '#FFFFFF',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    renderedQRToken = state.qrToken;
+    renderedQRSize = size;
+  }
+  $('qrAvailable').hidden = false;
 }
 
 // ========================================
@@ -1857,27 +1953,25 @@ async function navigate(next) {
 
 async function logout() {
 
-  if (busy) return;
+  const old = session || resumeSession?.session;
+  if (busy || !old) return;
 
+  const switchingStudent = Boolean(resumeSession);
   setBusy(true);
 
-  if (tab === 'review') {
+  if (session && tab === 'review') {
     saveDraft();
   }
 
-  const old = session;
+  clearSession();
+  $('studentId').value = '';
+  $('issuanceCode').value = '';
+  showPage('loginPage');
+  message('loginMessage', '이전 로그인 종료 중');
   let warning = '';
 
   try {
-
-    if (old) {
-
-      await api('studentLogout', {
-        studentSession: old
-      });
-
-    }
-
+    await api('studentLogout', { studentSession: old });
   } catch (_) {
 
     warning =
@@ -1885,16 +1979,9 @@ async function logout() {
       '서버 로그아웃은 확인되지 않았습니다.';
 
   } finally {
-
-    clearSession();
-
-    $('issuanceCode').value = '';
-
-    showPage('loginPage');
-
     message(
       'loginMessage',
-      warning || '로그아웃되었습니다.',
+      warning || (switchingStudent ? '' : '로그아웃되었습니다.'),
       Boolean(warning)
     );
 
@@ -1908,6 +1995,10 @@ async function logout() {
 // ========================================
 
 $('loginBtn').addEventListener('click', login);
+
+$('continueLoginBtn').addEventListener('click', continueStudentLogin);
+
+$('differentLoginBtn').addEventListener('click', logout);
 
 $('logoutBtn').addEventListener('click', logout);
 
@@ -2008,6 +2099,19 @@ document.addEventListener('visibilitychange', () => {
 
   }
 
+});
+
+window.addEventListener('storage', event => {
+  if (event.key !== STORAGE_KEY && event.key !== null) return;
+
+  const current = session || resumeSession?.session;
+  if (current && readStoredSession()?.session !== current) {
+    window.location.reload();
+  }
+});
+
+window.addEventListener('pageshow', event => {
+  if (event.persisted) window.location.reload();
 });
 
 window.addEventListener('pagehide', () => {

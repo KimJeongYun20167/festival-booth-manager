@@ -905,6 +905,8 @@ select:focus-visible {
   hidden>
 </iframe>
 
+<iframe name="festivalManagerCountFrame" title="부스 인원 조회" hidden></iframe>
+
 
 <script>
 'use strict';
@@ -975,6 +977,7 @@ let busy = false;
 let modeTransition = false;
 let refreshing = false;
 let loggingOut = false;
+let attendanceSequence = 0;
 
 let manuallyPaused = false;
 let suspended = false;
@@ -986,10 +989,10 @@ let lastToken = '';
 let lastAt = 0;
 let lastSeenAt = 0;
 
-let pending = null;
 let libraryPromise = null;
 
-const queue = [];
+const mainGateway = { target: 'festivalGatewayFrame', pending: null, queue: [] };
+const countGateway = { target: 'festivalManagerCountFrame', pending: null, queue: [] };
 
 
 // ========================================
@@ -1086,28 +1089,41 @@ function formatExpiry(value) {
 
 function api(action, data = {}) {
 
+  const channel = action === 'count' ? countGateway : mainGateway;
   return new Promise((resolve, reject) => {
 
-    queue.push({
+    channel.queue.push({
       action,
       data,
       resolve,
       reject
     });
 
-    nextRequest();
+    nextRequest(channel);
 
   });
 }
 
 
-function nextRequest() {
+function finishGatewayRequest(channel, error, data) {
 
-  if (pending || !queue.length) {
+  const current = channel.pending;
+  channel.pending = null;
+  clearTimeout(current.timeout);
+  current.form.remove();
+  if (error) current.job.reject(error);
+  else current.job.resolve(data);
+  nextRequest(channel);
+}
+
+
+function nextRequest(channel) {
+
+  if (channel.pending || !channel.queue.length) {
     return;
   }
 
-  const job = queue.shift();
+  const job = channel.queue.shift();
 
   const requestId = crypto.randomUUID
     ? crypto.randomUUID()
@@ -1123,7 +1139,7 @@ function nextRequest() {
 
   form.method = 'POST';
   form.action = API_URL;
-  form.target = 'festivalGatewayFrame';
+  form.target = channel.target;
   form.hidden = true;
 
   const params = {
@@ -1150,25 +1166,18 @@ function nextRequest() {
 
   const timeout = setTimeout(() => {
 
-    if (!pending || pending.id !== requestId) {
+    if (channel.pending?.id !== requestId) {
       return;
     }
 
-    pending = null;
-
-    form.remove();
-
-    job.reject(
-      new Error(
-        '서버 응답 시간이 초과되었습니다.'
-      )
+    finishGatewayRequest(
+      channel,
+      Object.assign(new Error('서버 응답 시간이 초과되었습니다.'), { code: 'GATEWAY_TIMEOUT' })
     );
-
-    nextRequest();
 
   }, API_TIMEOUT_MS);
 
-  pending = {
+  channel.pending = {
     id: requestId,
     job,
     form,
@@ -1181,15 +1190,7 @@ function nextRequest() {
 
   } catch (error) {
 
-    clearTimeout(timeout);
-
-    pending = null;
-
-    form.remove();
-
-    job.reject(error);
-
-    nextRequest();
+    finishGatewayRequest(channel, error);
   }
 }
 
@@ -1223,35 +1224,14 @@ window.addEventListener('message', event => {
 
   const data = event.data;
 
-  if (
-    !pending ||
-    !data ||
-    data.type !== 'FESTIVAL_GATEWAY_RESPONSE' ||
-    data.requestId !== pending.id
-  ) {
-    return;
-  }
+  if (data?.type !== 'FESTIVAL_GATEWAY_RESPONSE') return;
 
-  const current = pending;
+  const channel = [mainGateway, countGateway].find(
+    candidate => candidate.pending?.id === data.requestId
+  );
+  if (!channel) return;
 
-  pending = null;
-
-  clearTimeout(current.timeout);
-
-  current.form.remove();
-
-  if (data.ok) {
-
-    current.job.resolve(data.data);
-
-  } else {
-
-    current.job.reject(
-      new Error(data.error || '서버 오류')
-    );
-  }
-
-  nextRequest();
+  finishGatewayRequest(channel, data.ok ? null : new Error(data.error || '서버 오류'), data.data);
 
 });
 
@@ -2018,7 +1998,9 @@ function startCountTimer() {
       return;
     }
 
-    void refreshCount();
+    if (!scanner?.isScanning) {
+      void refreshCount();
+    }
 
   }, COUNT_REFRESH_MS);
 }
@@ -2055,6 +2037,7 @@ async function refreshCount() {
     '인원 확인 중';
 
   const current = session;
+  const scanAtRequest = attendanceSequence;
 
   try {
 
@@ -2062,25 +2045,20 @@ async function refreshCount() {
       session: current
     });
 
-    if (current !== session || busy) {
+    if (current !== session || scanAtRequest !== attendanceSequence) {
       return;
     }
 
-    if (
-      result.currentCount !== undefined &&
-      result.currentCount !== null
-    ) {
-
-      $('currentCount').textContent =
-        result.currentCount;
-
-      $('countStatus').textContent =
-        '인원 갱신 완료';
+    if (result?.currentCount == null) {
+      throw new Error('현재 부스 인원을 확인할 수 없습니다.');
     }
+
+    $('currentCount').textContent = result.currentCount;
+    $('countStatus').textContent = '인원 갱신 완료';
 
   } catch (error) {
 
-    if (current !== session) {
+    if (current !== session || scanAtRequest !== attendanceSequence) {
       return;
     }
 
@@ -2100,7 +2078,7 @@ async function refreshCount() {
 
     refreshing = false;
 
-    $('refreshBtn').disabled = false;
+    updateControls();
   }
 }
 
@@ -3156,6 +3134,8 @@ async function scanSuccess(value) {
   }
 
   busy = true;
+  attendanceSequence++;
+  if (refreshing) $('countStatus').textContent = '';
 
   updateControls();
 
@@ -3193,8 +3173,9 @@ async function scanSuccess(value) {
 
     if (!result || !result.action) {
 
-      throw new Error(
-        '처리 결과를 확인할 수 없습니다.'
+      throw Object.assign(
+        new Error('처리 결과를 확인할 수 없습니다.'),
+        { code: 'ATTENDANCE_UNCONFIRMED' }
       );
     }
 
@@ -3302,6 +3283,23 @@ async function scanSuccess(value) {
         break;
 
 
+      case 'review_required': {
+
+        const reason = typeof result.message === 'string'
+          ? result.message.trim()
+          : '';
+
+        showResult(
+          requestedModeName + ' 보류 · 후기 작성 필요\n' +
+          (reason || '작성하지 않은 부스 후기가 있습니다.') +
+          studentSuffix,
+          'error'
+        );
+
+        break;
+      }
+
+
       default:
 
         showResult(
@@ -3321,6 +3319,17 @@ async function scanSuccess(value) {
     if (isSessionError(error)) {
 
       expireAfterScan = true;
+
+    } else if (['GATEWAY_TIMEOUT', 'ATTENDANCE_UNCONFIRMED'].includes(error.code)) {
+
+      showResult(
+        requestedModeName + ' 결과 확인 필요\n서버 응답을 확인하지 못했습니다.',
+        'error'
+      );
+      message(
+        'scanStatus',
+        '학생 화면의 ‘내 QR’에서 상태를 새로고침해 처리 여부를 확인한 뒤, 필요할 때만 다시 스캔하세요.'
+      );
 
     } else {
 
@@ -3374,6 +3383,10 @@ async function endSession(reason) {
   const old = session;
 
   session = null;
+
+  if (countGateway.pending) {
+    finishGatewayRequest(countGateway, new Error('인원 조회를 종료했습니다.'));
+  }
 
   clubId = null;
 
