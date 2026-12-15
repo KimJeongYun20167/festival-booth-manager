@@ -15,7 +15,7 @@
     --pale: #edf0e2;
     --green: #52623d;
     --olive: #8d9e6d;
-    --amber: #835717;
+    --amber: #79550b;
     --red: #901d18;
   }
 
@@ -66,6 +66,7 @@
 
   .intro { padding: 38px 0 24px; }
   .views { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
+  .resetCounts { margin-top: 14px; }
 
   .viewButton {
     min-height: 48px;
@@ -99,6 +100,8 @@
   .panel { min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
   .panelHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 17px 20px; }
   .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .boothTools { padding: 0 20px 14px; }
+  .boothTools input { flex: 1 1 155px; width: auto; min-width: 0; }
 
   select, input, .primary, .secondary {
     min-height: 42px;
@@ -120,12 +123,11 @@
   .numeric { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
   .tableFooter { padding: 11px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
   .level { display: grid; justify-items: start; gap: 5px; font-size: 12px; font-weight: 700; }
-  .low { color: var(--green); }
-  .medium { color: var(--amber); }
-  .high { color: var(--red); }
-  .meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; width: 62px; }
-  .meter span { height: 6px; background: var(--line); border-radius: 2px; }
-  .meter .filled { background: currentColor; }
+  .low { color: var(--green); --meter-fill: #47824b; }
+  .medium { color: var(--amber); --meter-fill: #cf9f12; }
+  .high { color: var(--red); --meter-fill: #b53730; }
+  .meter { width: 72px; height: 8px; overflow: hidden; border-radius: 5px; background: var(--line); }
+  .meter span { display: block; height: 100%; background: var(--meter-fill); }
 
   .distribution { padding: 20px; }
   .distribution h2 { margin-bottom: 14px; }
@@ -133,7 +135,7 @@
   .distributionLabel { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 650; }
   .distributionLabel span:last-child { font-variant-numeric: tabular-nums; }
   .distributionBar { height: 7px; margin-top: 5px; overflow: hidden; border-radius: 2px; background: var(--pale); }
-  .distributionBar span { display: block; height: 100%; background: currentColor; }
+  .distributionBar span { display: block; height: 100%; background: var(--meter-fill); }
   .scale { margin-top: 15px; border-top: 1px solid var(--line); padding-top: 13px; color: var(--muted); font-size: 12px; }
 
   .searchPanel { padding: 20px; }
@@ -176,12 +178,13 @@
     .summary div:nth-child(n+3) { border-top: 1px solid var(--line); }
     .summary div { padding: 12px; }
     .panelHeader { flex-wrap: wrap; padding-inline: 12px; }
+    .boothTools { padding-inline: 12px; }
     .overviewGrid { gap: 15px; }
     .distribution, .searchPanel { padding: 13px; }
     th, td { padding-inline: 6px; font-size: 12px; }
     th:first-child, td:first-child { padding-left: 10px; }
     th:last-child, td:last-child { padding-right: 10px; }
-    .meter { width: 45px; }
+    .meter { width: 54px; }
     .visitTime { white-space: normal; }
   }
 </style>
@@ -219,6 +222,7 @@
   <nav class="views" aria-label="총괄 관리자 메뉴">
     <button class="viewButton" type="button" aria-pressed="true" aria-controls="overview">운영 현황</button>
     <button class="viewButton" type="button" aria-pressed="false" aria-controls="students">학생 조회</button>
+    <button class="viewButton" type="button" aria-pressed="false" aria-controls="reset">행사 전 정리</button>
   </nav>
 
   <section id="overview" class="view" aria-label="운영 현황">
@@ -233,24 +237,27 @@
       <section class="panel" aria-labelledby="boothsHeading">
         <div class="panelHeader">
           <h2 id="boothsHeading">부스별 운영 현황</h2>
-          <div class="filters">
-            <select id="boothFilter" aria-label="부스 혼잡도 필터">
-              <option value="all">전체 혼잡도</option>
-              <option value="high">혼잡</option>
-              <option value="medium">보통</option>
-              <option value="low">여유</option>
-            </select>
-            <select id="boothOrder" aria-label="부스 정렬">
-              <option value="count">현재 인원순</option>
-              <option value="name">동아리명순</option>
-            </select>
-          </div>
+        </div>
+        <div class="filters boothTools">
+          <input id="boothSearch" type="search" aria-label="동아리 또는 부스 검색" placeholder="동아리·부스 검색" autocomplete="off">
+          <select id="boothFilter" aria-label="부스 혼잡도 필터">
+            <option value="all">전체 혼잡도</option>
+            <option value="full">정원 도달·초과</option>
+            <option value="high">혼잡</option>
+            <option value="medium">보통</option>
+            <option value="low">여유</option>
+          </select>
+          <select id="boothOrder" aria-label="부스 정렬">
+            <option value="count">현재 인원순</option>
+            <option value="reviews">미작성 후기순</option>
+            <option value="name">동아리명순</option>
+          </select>
         </div>
         <table aria-labelledby="boothsHeading">
           <thead>
             <tr>
               <th scope="col">동아리 / 부스</th>
-              <th scope="col" class="numeric">현재 인원</th>
+              <th scope="col" class="numeric">현재 / 정원</th>
               <th scope="col">혼잡도</th>
               <th scope="col" class="numeric">미작성 후기</th>
             </tr>
@@ -263,7 +270,7 @@
       <aside class="panel distribution" aria-labelledby="distributionHeading">
         <h2 id="distributionHeading">혼잡도 분포</h2>
         <ul class="distributionList" id="distributionList"></ul>
-        <p class="scale">현재 인원 기준 · 여유 0~4명, 보통 5~9명, 혼잡 10명 이상</p>
+        <p class="scale">부스별 정원 20명 · 여유 0~9명, 보통 10~15명, 혼잡 16명 이상</p>
       </aside>
     </div>
   </section>
@@ -303,6 +310,38 @@
       <p class="empty" id="noVisits" hidden>아직 방문 기록이 없습니다.</p>
     </section>
   </section>
+
+  <section id="reset" class="view" aria-labelledby="resetHeading" hidden>
+    <div class="panel searchPanel">
+      <h2 id="resetHeading">초기화 사전 확인</h2>
+      <button class="secondary" id="resetPreviewButton" type="button">현재 기록 집계</button>
+      <p class="searchStatus" id="resetPreviewStatus" role="status"></p>
+    </div>
+    <div class="resetCounts" id="resetPreview" hidden>
+      <dl class="summary">
+        <div><dt>부스 인원 합계</dt><dd><strong data-reset-field="boothOccupancy"></strong>명</dd></div>
+        <div><dt>체류 정보가 남은 학생</dt><dd><strong data-reset-field="activeVisitStudents"></strong>명</dd></div>
+        <div><dt>방문 기록</dt><dd><strong data-reset-field="visitCount"></strong>건</dd></div>
+        <div><dt>교사용 기록이 있는 학생</dt><dd><strong data-reset-field="teacherRows"></strong>명</dd></div>
+      </dl>
+      <p class="updated" id="resetPreviewDetails"></p>
+      <p class="searchStatus error" id="resetPreviewWarning" role="status" hidden></p>
+    </div>
+    <div class="panel searchPanel resetCounts" id="resetApply" hidden>
+      <h2>테스트 데이터 초기화</h2>
+      <p class="searchStatus error">현재 입퇴장·후기 기록이 삭제되고 부스 인원과 교사용 타임라인이 초기화됩니다. 학생 등록 정보와 부스 설정은 유지됩니다.</p>
+      <form class="searchForm resetCounts" id="resetForm" novalidate>
+        <label for="resetCode">초기화 전용 비밀번호
+          <input id="resetCode" type="password" maxlength="16" autocomplete="off" spellcheck="false">
+        </label>
+        <label for="resetPhrase">확인 문구
+          <input id="resetPhrase" type="text" placeholder="테스트 초기화" autocomplete="off" maxlength="12">
+        </label>
+        <button class="primary" id="resetRunButton" type="submit">테스트 데이터 초기화</button>
+      </form>
+      <p class="searchStatus" id="resetApplyStatus" role="status"></p>
+    </div>
+  </section>
   </div>
 </main>
 
@@ -317,10 +356,11 @@ const API_URL =
   'https://script.google.com/macros/s/' +
   'AKfycbzWKKP6y-6SotsccJUOiw-Ep7ybm-' +
   'MnQMQWogE8ZpdqH_eCfsmgI64qDYz8LxMfA8p9/exec';
+const BOOTH_CAPACITY = 20;
 const levels = [
-  { key: 'high', label: '혼잡', minimum: 10, segments: 3 },
-  { key: 'medium', label: '보통', minimum: 5, segments: 2 },
-  { key: 'low', label: '여유', minimum: 0, segments: 1 }
+  { key: 'high', label: '혼잡', minimum: 0.8 },
+  { key: 'medium', label: '보통', minimum: 0.5 },
+  { key: 'low', label: '여유', minimum: 0 }
 ];
 
 const $ = id => document.getElementById(id);
@@ -343,6 +383,9 @@ let expiryTimer;
 let pending = null;
 let booths = [];
 let boothNames = new Map();
+let resetTicket = '';
+let resetJob = null;
+let resetBusy = false;
 
 function status(id, text, error = false) {
   const node = $(id);
@@ -354,6 +397,8 @@ function updateControls() {
   $('loginButton').disabled = !onSite || Boolean(pending);
   $('refreshButton').disabled = Boolean(pending);
   $('searchButton').disabled = Boolean(pending);
+  $('resetPreviewButton').disabled = Boolean(pending) || resetBusy;
+  $('resetRunButton').disabled = Boolean(pending) || resetBusy;
 }
 
 function gateway(action, params = {}) {
@@ -470,6 +515,9 @@ function resetSession(message = '', error = false) {
   $('boothRows').replaceChildren();
   $('distributionList').replaceChildren();
   $('boothResults').textContent = '';
+  $('boothSearch').value = '';
+  $('boothFilter').value = 'all';
+  $('boothOrder').value = 'count';
   $('checkedAt').textContent = '';
   for (const id of ['boothTotal', 'insideTotal', 'reviewTotal', 'pendingTotal']) {
     $(id).textContent = '—';
@@ -478,6 +526,7 @@ function resetSession(message = '', error = false) {
   $('studentId').value = '';
   $('studentId').removeAttribute('aria-invalid');
   $('operationsCode').value = '';
+  clearResetPreview();
   $('dashboard').hidden = true;
   $('loginPanel').hidden = false;
   $('accessStatus').textContent = '로그인 필요';
@@ -551,6 +600,138 @@ function showRequestError(id, error) {
   }
 }
 
+function clearResetPreview() {
+  resetTicket = '';
+  resetJob = null;
+  $('resetPreview').hidden = true;
+  $('resetApply').hidden = true;
+  $('resetForm').hidden = false;
+  $('resetCode').value = '';
+  $('resetPhrase').value = '';
+  status('resetApplyStatus', '');
+  $('resetPreviewDetails').textContent = '';
+  $('resetPreviewWarning').textContent = '';
+  $('resetPreviewWarning').hidden = true;
+  for (const field of document.querySelectorAll('[data-reset-field]')) {
+    field.textContent = '';
+  }
+  status('resetPreviewStatus', '');
+}
+
+async function previewReset() {
+  checkExpiry();
+  if (!session || pending || resetBusy) return;
+  const currentSession = session;
+  clearResetPreview();
+  status('resetPreviewStatus', '부스와 교사용 기록을 확인 중입니다.');
+  try {
+    const data = await gateway('operationsResetPreview', { operationsSession: currentSession });
+    if (session !== currentSession) return;
+    const fields = document.querySelectorAll('[data-reset-field]');
+    if (
+      !validDate(data?.checkedAt) || !validCount(data.insideStudents) ||
+      !validCount(data.reviewedCount) || !validCount(data.exceptionCount) ||
+      !(data.job === null || validResetJob(data.job)) ||
+      (data.job === null && !/^[a-f0-9]{32}$/i.test(data.previewTicket || '')) ||
+      !Array.from(fields).every(field => validCount(data[field.dataset.resetField]))
+    ) throw new Error('초기화 사전 확인 응답을 확인할 수 없습니다.');
+
+    for (const field of fields) {
+      field.textContent = number.format(data[field.dataset.resetField]);
+    }
+    $('resetPreviewDetails').textContent = '조회 기준 ' + time.format(new Date(data.checkedAt)) +
+      ' · 후기 원본 ' + number.format(data.reviewedCount) + '건' +
+      ' · 예외 기록 ' + number.format(data.exceptionCount) + '건';
+    const warning = $('resetPreviewWarning');
+    warning.hidden = data.boothOccupancy === data.insideStudents &&
+      data.insideStudents === data.activeVisitStudents;
+    warning.textContent = warning.hidden ? '' : '부스 인원 또는 체류 상태와 방문 정보가 일치하지 않습니다.';
+    $('resetPreview').hidden = false;
+    resetTicket = data.previewTicket;
+    resetJob = data.job;
+    $('resetApply').hidden = false;
+    $('resetRunButton').textContent = resetJob ? '초기화 이어서 진행' : '테스트 데이터 초기화';
+    if (resetJob) status('resetApplyStatus', '진행 중인 초기화가 있습니다. 비밀번호를 다시 입력하면 이어서 처리합니다.');
+    status('resetPreviewStatus', '현재 기록을 집계했습니다.');
+  } catch (error) {
+    if (session !== currentSession) return;
+    if (!error.code && /지원하지 않는 요청|총괄 관리자 요청을 처리하지 못했습니다/.test(error.message)) {
+      status('resetPreviewStatus', '초기화 사전 확인을 불러오지 못했습니다. 운영 Apps Script에 초기화 기능이 배포됐는지 확인해 주세요.', true);
+    } else {
+      showRequestError('resetPreviewStatus', error);
+    }
+  }
+}
+
+const resetPhaseLabels = {
+  booths: '부스 인원 정리 중',
+  students: '학생의 테스트 방문 상태 정리 중',
+  visits: '테스트 입퇴장 기록 삭제 중',
+  reviews: '테스트 후기 삭제 중',
+  attendanceExceptions: '테스트 예외 기록 삭제 중',
+  teacherSheets: '교사용 타임라인 초기화 중',
+  reviewSheet: '후기응답 시트 초기화 중',
+  finish: '조회 기준 갱신 중',
+  completed: '초기화 완료'
+};
+
+function validResetJob(job) {
+  return Boolean(job) && /^[a-f0-9]{32}$/i.test(job.id || '') &&
+    Object.prototype.hasOwnProperty.call(resetPhaseLabels, job.phase) && validCount(job.processed);
+}
+
+async function executeReset() {
+  checkExpiry();
+  if (!session || pending || resetBusy || (!resetTicket && !resetJob)) return;
+  const resetCode = $('resetCode').value.trim().toUpperCase();
+  const phrase = $('resetPhrase').value.trim();
+  if (!/^[A-F0-9]{16}$/.test(resetCode) || phrase !== '테스트 초기화') {
+    status('resetApplyStatus', '비밀번호 16자리와 확인 문구 “테스트 초기화”를 입력하세요.', true);
+    return;
+  }
+
+  const currentSession = session;
+  let job = resetJob;
+  $('resetCode').value = '';
+  resetBusy = true;
+  updateControls();
+  status('resetApplyStatus', '초기화 권한과 확인 정보를 검증 중입니다.');
+  try {
+    if (!job) {
+      job = await gateway('operationsResetStart', { operationsSession: currentSession, resetCode, phrase, previewTicket: resetTicket });
+      if (!validResetJob(job)) throw new Error('초기화 응답을 확인할 수 없습니다.');
+      if (session !== currentSession) return;
+      resetTicket = '';
+      resetJob = job;
+    }
+
+    while (job.phase !== 'completed') {
+      status('resetApplyStatus', resetPhaseLabels[job.phase] + ' · 처리한 Firestore 문서 ' + number.format(job.processed) + '건');
+      const next = await gateway('operationsResetAdvance', { operationsSession: currentSession, resetCode, jobId: job.id });
+      if (!validResetJob(next) || next.id !== job.id) throw new Error('초기화 진행 정보를 확인할 수 없습니다.');
+      if (session !== currentSession) return;
+      job = next;
+      resetJob = job;
+    }
+
+    resetJob = null;
+    $('resetPreview').hidden = true;
+    $('resetPhrase').value = '';
+    $('resetForm').hidden = true;
+    status('resetPreviewStatus', '');
+    status('resetApplyStatus', '초기화를 완료했습니다. 현재 기록을 다시 집계해 결과를 확인할 수 있습니다.');
+    await refresh();
+  } catch (error) {
+    if (session === currentSession) {
+      if (resetJob) $('resetRunButton').textContent = '초기화 이어서 진행';
+      showRequestError('resetApplyStatus', error);
+    }
+  } finally {
+    resetBusy = false;
+    updateControls();
+  }
+}
+
 async function refresh() {
   checkExpiry();
   if (!session || pending) return;
@@ -593,7 +774,7 @@ function element(tag, content = '', className = '') {
 }
 
 function occupancyLevel(count) {
-  return levels.find(level => count >= level.minimum);
+  return levels.find(level => count / BOOTH_CAPACITY >= level.minimum);
 }
 
 function renderDistribution() {
@@ -616,29 +797,39 @@ function renderDistribution() {
 
 function makeLevelCell(count) {
   const level = occupancyLevel(count);
+  const label = count > BOOTH_CAPACITY ? '정원 초과' :
+    count === BOOTH_CAPACITY ? '정원 도달' : level.label;
   const cell = element('td');
   const indicator = element('div', '', 'level ' + level.key);
   const meter = element('div', '', 'meter');
   meter.setAttribute('aria-hidden', 'true');
-  const filled = count === 0 ? 0 : level.segments;
-  for (let index = 0; index < 3; index++) {
-    meter.append(element('span', '', index < filled ? 'filled' : ''));
-  }
-  indicator.append(element('span', level.label), meter);
+  const fill = element('span');
+  fill.style.width = Math.round(Math.min(count / BOOTH_CAPACITY, 1) * 100) + '%';
+  meter.append(fill);
+  indicator.append(element('span', label), meter);
   cell.append(indicator);
   return cell;
 }
 
 function renderBooths() {
+  const query = $('boothSearch').value.trim().normalize().toLocaleLowerCase('ko');
   const filter = $('boothFilter').value;
   const order = $('boothOrder').value;
-  const visibleBooths = booths.filter(booth =>
-    filter === 'all' || occupancyLevel(booth.currentCount).key === filter
-  );
-  visibleBooths.sort((a, b) => order === 'name'
-    ? a.name.localeCompare(b.name, 'ko')
-    : b.currentCount - a.currentCount || a.id.localeCompare(b.id)
-  );
+  const visibleBooths = booths.filter(booth => {
+    const matchesCapacity = filter === 'full'
+      ? booth.currentCount >= BOOTH_CAPACITY
+      : filter === 'all' || occupancyLevel(booth.currentCount).key === filter;
+    return matchesCapacity && [booth.id, booth.name, booth.boothName].some(
+      value => value.normalize().toLocaleLowerCase('ko').includes(query)
+    );
+  });
+  visibleBooths.sort((a, b) => {
+    if (order === 'name') return a.name.localeCompare(b.name, 'ko');
+    if (order === 'reviews' && a.pendingReviews !== b.pendingReviews) {
+      return b.pendingReviews - a.pendingReviews;
+    }
+    return b.currentCount - a.currentCount || a.id.localeCompare(b.id);
+  });
 
   const rows = visibleBooths.map(booth => {
     const row = element('tr');
@@ -647,7 +838,7 @@ function renderBooths() {
     heading.append(element('span', booth.boothName, 'rowSubtitle'));
     row.append(
       heading,
-      element('td', number.format(booth.currentCount) + '명', 'numeric'),
+      element('td', number.format(booth.currentCount) + ' / ' + BOOTH_CAPACITY + '명', 'numeric'),
       makeLevelCell(booth.currentCount),
       element('td', number.format(booth.pendingReviews) + '건', 'numeric')
     );
@@ -714,7 +905,7 @@ async function searchStudent() {
   status('searchStatus', '학생 기록을 조회 중입니다.');
   try {
     const student = await gateway('operationsStudent', { operationsSession: currentSession, studentId });
-    if (session !== currentSession) return;
+    if (session !== currentSession || input.value.trim() !== studentId) return;
     if (student?.found === false) {
       status('searchStatus', '해당 학번을 찾을 수 없습니다.');
       return;
@@ -732,7 +923,10 @@ async function searchStudent() {
     renderStudent(student);
     status('searchStatus', studentId + ' 학생 조회 완료');
   } catch (error) {
-    if (session === currentSession) showRequestError('searchStatus', error);
+    if (session === currentSession &&
+      (input.value.trim() === studentId || error.code === 'OPERATIONS_SESSION')) {
+      showRequestError('searchStatus', error);
+    }
   }
 }
 
@@ -741,6 +935,12 @@ for (const button of document.querySelectorAll('.viewButton')) {
 }
 $('boothFilter').addEventListener('change', renderBooths);
 $('boothOrder').addEventListener('change', renderBooths);
+$('boothSearch').addEventListener('input', renderBooths);
+$('studentId').addEventListener('input', () => {
+  clearStudent();
+  $('studentId').removeAttribute('aria-invalid');
+  status('searchStatus', '');
+});
 $('loginForm').addEventListener('submit', event => {
   event.preventDefault();
   void login();
@@ -751,6 +951,11 @@ $('searchForm').addEventListener('submit', event => {
 });
 $('refreshButton').addEventListener('click', refresh);
 $('logoutButton').addEventListener('click', logout);
+$('resetPreviewButton').addEventListener('click', previewReset);
+$('resetForm').addEventListener('submit', event => {
+  event.preventDefault();
+  void executeReset();
+});
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) checkExpiry();
 });
