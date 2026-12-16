@@ -266,7 +266,7 @@
 
     const token = String(decodedText).trim();
 
-    if (!/^[a-fA-F0-9]{64}$/.test(token)) {
+    if (!/^(?:[a-f0-9]{64}|exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64})$/i.test(token)) {
 
       showMessage(
         "학생 QR 형식이 아닙니다.",
