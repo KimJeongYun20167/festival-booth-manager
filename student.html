@@ -182,19 +182,36 @@ textarea {
   padding: 12px 0 20px;
 }
 
-#qr {
-  display: flex;
-  justify-content: center;
+.qrStage {
+  position: relative;
+  width: min(292px, 100%);
+  aspect-ratio: 1;
   margin: 16px auto 22px;
-  padding: 16px;
-  width: max-content;
-  max-width: 100%;
   background: white;
+}
+
+#qr {
+  position: absolute;
+  inset: 16px;
+  display: grid;
+  place-items: center;
 }
 
 #qr img, #qr canvas {
   max-width: 100%;
   height: auto;
+}
+
+.qrCover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  border: 1px solid var(--line);
+  background: #eceee4;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 #qrStatus {
@@ -211,11 +228,6 @@ textarea {
   margin-top: 5px;
 }
 
-.qrPrivacy {
-  margin-top: 16px;
-  font-size: 12px;
-  color: var(--muted);
-}
 
 /* 후기 화면 */
 
@@ -498,7 +510,6 @@ nav {
       <p class="resumeStudent" id="resumeStudentId"></p>
       <p class="small" id="resumeExpiry"></p>
     </div>
-    <p class="small">공용 기기에서는 사용 후 로그아웃해 주세요.</p>
     <button id="continueLoginBtn" class="primary" type="button">학생 화면으로 이동</button>
     <button id="differentLoginBtn" class="secondary" type="button">다른 학생으로 로그인</button>
     <p id="resumeMessage" class="status" aria-live="polite"></p>
@@ -536,8 +547,10 @@ nav {
 
         <p id="qrStatus"></p>
 
-        <div id="qr"></div>
-        <p id="qrLock" class="error" hidden>🔒 퇴장 QR 잠김</p>
+        <div id="qrStage" class="qrStage">
+          <div id="qr"></div>
+          <div id="qrCover" class="qrCover" aria-live="polite" hidden></div>
+        </div>
 
         <p id="qrGuide"></p>
 
@@ -545,14 +558,9 @@ nav {
           입장 확인
         </button>
 
-        <button id="exitQrBtn" class="primary" hidden>퇴장 QR 표시</button>
         <button id="writeReviewBtn" class="primary" hidden>
           후기 작성하기
         </button>
-
-        <p class="qrPrivacy">
-          개인 QR을 다른 학생에게 공유하지 마세요.
-        </p>
 
       </div>
 
@@ -698,7 +706,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.8';
+const APP_VERSION = '3.9';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -888,7 +896,6 @@ function setBusy(value) {
     'logoutBtn',
     'refreshStateBtn',
     'confirmScanBtn',
-    'exitQrBtn',
     'writeReviewBtn',
     'backReviewBtn'
   ].forEach(id => {
@@ -1025,6 +1032,7 @@ function acceptState(result) {
   $('studentLabel').textContent = studentId;
 
   renderQR();
+  refreshVisibleExitQr();
   renderHistory();
 }
 
@@ -1356,6 +1364,7 @@ async function refreshState() {
 
     message('globalMessage', '');
 
+    if (exitQrView) exitQrView.error = '';
     acceptState(result);
     saveSession();
 
@@ -1404,14 +1413,23 @@ function canShowExitQr(view) {
 
 function refreshVisibleExitQr() {
   clearTimeout(exitQrTimer);
+  if (!session || state?.state !== 'exit_ready' ||
+      tab !== 'qr' || document.hidden || !validExpiry(expiresAt)) return;
+
+  if (!exitQrView) {
+    exitQrView = { session, clubId: state.currentClubId, text: '', until: 0, loading: false, error: '' };
+  }
+
   const view = exitQrView;
-  if (!canShowExitQr(view)) return;
+  if (!canShowExitQr(view) || view.error || view.loading) return;
   const remaining = view.until - Date.now();
   if (remaining > 0) {
     exitQrTimer = setTimeout(refreshVisibleExitQr, remaining);
     return;
   }
-  if (!view.loading) void issueExitQr(view);
+
+  // A previous view's request can still be finishing on the same iframe.
+  if (!pending.has('festivalExitQrGatewayFrame')) void issueExitQr(view);
 }
 
 async function issueExitQr(view) {
@@ -1436,15 +1454,21 @@ async function issueExitQr(view) {
     }
     view.text = result.qrText;
     view.until = requestedAt + duration;
-    message('globalMessage', '');
   } catch (error) {
     if (exitQrView !== view || session !== view.session) return;
-    closeExitQr();
-    handleError(error);
+    if (isSessionError(error)) {
+      showExpiredLogin();
+      return;
+    }
+    view.error = /지원하지 않는 요청/.test(error.message)
+      ? '퇴장 QR 발급 기능이 서버에 아직 반영되지 않았습니다. 부스 관리자에게 알려주세요.'
+      : String(error.message || error);
   } finally {
     view.loading = false;
-    if (session === view.session) renderQR();
-    if (exitQrView === view) refreshVisibleExitQr();
+    if (session === view.session) {
+      renderQR();
+      refreshVisibleExitQr();
+    }
   }
 }
 
@@ -1458,8 +1482,7 @@ function renderQR() {
   const guide = $('qrGuide');
   const confirm = $('confirmScanBtn');
   const reviewBtn = $('writeReviewBtn');
-  const exitQrBtn = $('exitQrBtn');
-  const lock = $('qrLock');
+  const cover = $('qrCover');
   const validExitQr = canShowExitQr(exitQrView) && exitQrView.until > Date.now();
   let qrText = '';
 
@@ -1471,8 +1494,8 @@ function renderQR() {
 
   confirm.hidden = true;
   reviewBtn.hidden = true;
-  exitQrBtn.hidden = true;
-  lock.hidden = true;
+  cover.textContent = '';
+  cover.hidden = true;
 
   // 상태별 안내 및 버튼
 
@@ -1493,12 +1516,7 @@ function renderQR() {
     case 'review_required':
 
       status.textContent = '체험 중';
-      lock.hidden = false;
-
-      guide.textContent =
-        '퇴장 전 후기를 작성해 주세요.';
-
-      guide.className = 'error';
+      cover.textContent = '후기 작성 후 퇴장 QR이 표시됩니다.';
 
       reviewBtn.textContent = '후기 작성하기';
       reviewBtn.hidden = false;
@@ -1514,10 +1532,12 @@ function renderQR() {
         guide.textContent = '퇴장 또는 다른 부스로 이동할 때 보여주세요.';
         confirm.textContent = '처리 상태 확인';
         confirm.hidden = false;
-      } else if (exitQrView?.loading) {
-        guide.textContent = '퇴장 QR 발급 중';
       } else {
-        exitQrBtn.hidden = false;
+        cover.textContent = exitQrView?.error ? '퇴장 QR을 표시하지 못했습니다.' : '퇴장 QR 발급 중';
+        if (exitQrView?.error) {
+          guide.textContent = exitQrView.error;
+          guide.className = 'error';
+        }
       }
 
       break;
@@ -1526,6 +1546,7 @@ function renderQR() {
 
       status.textContent = '미작성 후기 있음';
       status.className = 'error';
+      cover.textContent = '입장 QR 잠김';
 
       guide.textContent =
         '남은 후기를 작성한 후 입장할 수 있습니다.';
@@ -1537,26 +1558,27 @@ function renderQR() {
   }
 
   $('qrAvailable').hidden = false;
+  const qr = $('qr');
   if (!qrText || typeof QRCode === 'undefined') {
-    $('qr').replaceChildren();
-    if (qrText || state.state === 'entry_ready') {
-      guide.textContent = 'QR을 불러오지 못했습니다. 상태 새로고침을 눌러 주세요.';
+    qr.replaceChildren();
+    cover.hidden = false;
+    if (!cover.textContent) {
+      cover.textContent = 'QR을 불러오지 못했습니다.';
+      guide.textContent = '상태 새로고침을 눌러 주세요.';
     }
     return;
   }
 
-  const qr = $('qr');
-  const size = Math.min(
-    260,
-    Math.max(160, window.innerWidth - 90)
-  );
+  const width = $('qrStage').clientWidth;
+  // QR 탭이 실제로 보이게 된 다음 렌더링한다.
+  if (!width) return;
+  const size = width - 32;
 
   if (
     !qr.firstChild ||
     renderedQRToken !== qrText ||
     renderedQRSize !== size
   ) {
-    $('qrAvailable').hidden = true;
     qr.replaceChildren();
     new QRCode(qr, {
       text: qrText,
@@ -1955,12 +1977,7 @@ async function submitReview() {
 
     showTab('qr');
 
-    message(
-      'globalMessage',
-      state.state === 'exit_ready'
-        ? '후기 제출 완료. 퇴장할 수 있습니다.'
-        : '후기가 저장되었습니다.'
-    );
+    message('globalMessage', '후기가 저장되었습니다.');
 
   } catch (error) {
 
@@ -1979,9 +1996,8 @@ async function submitReview() {
 
 function showTab(next) {
 
-  if (next !== 'qr') closeExitQr();
+  clearTimeout(exitQrTimer);
   tab = next;
-  if (next === 'qr') renderQR();
 
   ['qr', 'booths', 'history', 'review']
     .forEach(name => {
@@ -1989,6 +2005,11 @@ function showTab(next) {
       $(name + 'Page').hidden = name !== next;
 
     });
+
+  if (next === 'qr') {
+    renderQR();
+    refreshVisibleExitQr();
+  }
 
   document.querySelectorAll('.navButton')
     .forEach(button => {
@@ -2096,17 +2117,6 @@ $('refreshStateBtn').addEventListener(
   'click', refreshState
 );
 
-$('exitQrBtn').addEventListener('click', () => {
-  if (busy || !session || tab !== 'qr' || state?.state !== 'exit_ready') return;
-  if (pending.has('festivalExitQrGatewayFrame')) {
-    message('globalMessage', '이전 QR 발급 요청이 끝난 후 다시 눌러 주세요.');
-    return;
-  }
-  closeExitQr();
-  exitQrView = { session, clubId: state.currentClubId, text: '', until: 0, loading: false };
-  refreshVisibleExitQr();
-});
-
 $('confirmScanBtn').addEventListener(
   'click', refreshState
 );
@@ -2183,6 +2193,10 @@ document.querySelectorAll('.navButton')
     });
 
   });
+
+window.addEventListener('resize', () => {
+  if (tab === 'qr') renderQR();
+});
 
 document.addEventListener('visibilitychange', () => {
 
