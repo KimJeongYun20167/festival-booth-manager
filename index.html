@@ -5,6 +5,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2026 동아리 발표회 관리자</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
@@ -14,7 +16,7 @@
 
   --background: #FFF7F2;
   --text: #30201F;
-  --muted: #62504D;
+  --muted: #51413E;
   --accent: #783039;
   --field-line: #AD7A75;
   --tint: #F1DCDA;
@@ -22,6 +24,7 @@
   --enter: #38523B;
   --enter-fill: #DDE7D8;
   --exit: #9B232C;
+  --error-text: #80181F;
 }
 
 * {
@@ -36,18 +39,22 @@ body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--background);
+  --background-wash: rgb(255 247 242 / 82%);
   background-image:
-    linear-gradient(rgb(255 247 242 / 82%), rgb(255 247 242 / 82%)),
+    linear-gradient(var(--background-wash), var(--background-wash)),
     url("assets/manager-plaid.webp");
   background-position: center top;
   background-size: auto, max(100%, 760px) auto;
   background-repeat: repeat, repeat-y;
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont,
-    "Pretendard", "Noto Sans KR", sans-serif;
+  font-family: "Pretendard Variable", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   font-size: 15px;
   line-height: 1.6;
   -webkit-text-size-adjust: 100%;
+}
+
+body:has(#loginPage:not([hidden]), #resumePage:not([hidden])) {
+  --background-wash: rgb(255 247 242 / 68%);
 }
 
 main {
@@ -192,7 +199,7 @@ select:focus-visible {
 }
 
 .status.error {
-  color: var(--exit);
+  color: var(--error-text);
 }
 
 /* 최초 로딩 */
@@ -474,7 +481,7 @@ select:focus-visible {
 }
 
 .result.error {
-  color: var(--exit);
+  color: var(--error-text);
 }
 
 .result.neutral {
@@ -921,7 +928,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.8';
+const APP_VERSION = '2.9';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
