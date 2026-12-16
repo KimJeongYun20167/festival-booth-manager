@@ -24,7 +24,12 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, rgb(97 122 62 / 8%) 50%, transparent 50%),
+    linear-gradient(to bottom, rgb(97 122 62 / 8%) 50%, transparent 50%);
+  background-size: 76px 80px;
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont,
     "Noto Sans KR", sans-serif;
@@ -734,7 +739,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.12';
+const APP_VERSION = '3.13';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
