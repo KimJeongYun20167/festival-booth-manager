@@ -9,14 +9,14 @@
 :root {
   color-scheme: light;
   --bg: #FAFAF5;
-  --text: #30332B;
-  --muted: #626B50;
+  --text: #20221E;
+  --muted: #474A40;
   --red: #901D18;
   --brown: #927D65;
   --olive: #8D9E6D;
   --sage: #B1BD93;
   --line: #D3DABC;
-  --green: #52623D;
+  --green: #36492D;
 }
 
 * { box-sizing: border-box; }
@@ -257,7 +257,7 @@ textarea {
   margin: 22px 0 28px;
   font-size: 13px;
   line-height: 1.7;
-  color: #75634F;
+  color: var(--muted);
 }
 
 .ratingSection {
@@ -349,7 +349,8 @@ textarea {
 }
 
 .boothTitle {
-  font-size: clamp(20px, 4.5vw, 24px);
+  font-size: clamp(21px, 5vw, 25px);
+  font-weight: 750;
   line-height: 1.25;
 }
 
@@ -359,7 +360,7 @@ textarea {
   font-weight: 700;
 }
 
-.boothClub {
+.boothSubtitle {
   margin-top: 4px;
   font-size: 13px;
 }
@@ -455,7 +456,7 @@ nav {
 .navButton {
   border: 0;
   background: none;
-  color: #75634F;
+  color: var(--muted);
   min-height: 56px;
   display: flex;
   flex-direction: column;
@@ -471,7 +472,7 @@ nav {
 }
 
 .navButton.active {
-  color: var(--green);
+  color: var(--text);
   font-weight: 700;
 }
 </style>
@@ -561,7 +562,7 @@ nav {
 
       <div class="heading">
         <div class="row">
-          <h1>내 QR</h1>
+          <h1>입·퇴장 QR</h1>
           <button id="refreshStateBtn" class="textButton">
             상태 새로고침
           </button>
@@ -622,11 +623,11 @@ nav {
           <strong id="visitedCount">0</strong>
         </div>
         <div>
-          <p class="small">작성 완료</p>
+          <p class="small">후기 작성 완료</p>
           <strong id="reviewedCount">0</strong>
         </div>
         <div>
-          <p class="small">미작성</p>
+          <p class="small">후기 미작성</p>
           <strong id="pendingCount" style="color:var(--red)">0</strong>
         </div>
       </div>
@@ -694,7 +695,7 @@ nav {
         <rect x="3" y="14" width="7" height="7" rx="1"/>
         <path d="M14 14h3v3h4v4h-7v-4"/>
       </svg>
-      내 QR
+      입·퇴장 QR
     </button>
 
     <button class="navButton" data-tab="booths">
@@ -732,7 +733,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.10';
+const APP_VERSION = '3.11';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1168,12 +1169,12 @@ function renderBooths() {
     const info = document.createElement('div');
     info.className = 'boothInfo';
 
-    info.append(makeText('h3', booth.boothName || booth.name, 'boothTitle'));
+    info.append(makeText('h3', booth.name, 'boothTitle'));
     if (booth.location) {
       info.append(makeText('p', booth.location, 'boothPlace'));
     }
     if (booth.boothName && booth.boothName !== booth.name) {
-      info.append(makeText('p', booth.name, 'muted boothClub'));
+      info.append(makeText('p', booth.boothName, 'muted boothSubtitle'));
     }
     if (booth.description) {
       const description = makeText('details', '', 'boothDescription');
@@ -1673,7 +1674,7 @@ function renderHistory() {
 
       makeText(
         'p',
-        item.reviewed ? '작성 완료' : '미작성',
+        item.reviewed ? '후기 작성 완료' : '후기 미작성',
         item.reviewed ? 'small success' : 'small error'
       )
 
