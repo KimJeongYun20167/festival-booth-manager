@@ -344,19 +344,45 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.boothRow {
+  align-items: flex-start;
+}
+
+.boothTitle {
+  font-size: clamp(20px, 4.5vw, 24px);
+  line-height: 1.25;
+}
+
 .boothPlace {
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.boothClub {
   margin-top: 4px;
-  font-weight: 650;
+  font-size: 13px;
 }
 
 .boothDescription {
-  margin-top: 4px;
-  font-size: 0.9rem;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
   line-height: 1.45;
 }
 
+.boothDescription summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.boothDescription p {
+  margin-top: 4px;
+}
+
 .boothCount {
-  font-size: 19px;
+  font-size: 26px;
+  line-height: 1.15;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -706,7 +732,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.9';
+const APP_VERSION = '3.10';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -714,7 +740,7 @@ const API_URL =
   'MnQMQWogE8ZpdqH_eCfsmgI64qDYz8LxMfA8p9/exec';
 
 const STORAGE_KEY = 'festival_student_session_v3';
-const BOOTH_CAPACITY = 20;
+const BOOTH_CAPACITY = window.festivalBoothCapacity ?? 14;
 
 const $ = id => document.getElementById(id);
 
@@ -1057,11 +1083,9 @@ async function loadBoothsInternal() {
     throw new Error('부스 현황 응답 오류');
   }
 
-  booths = result.booths.map(booth => window.festivalBoothDetails?.(booth) ?? booth);
-
-  boothMap = new Map(
-    booths.map(item => [item.id, item])
-  );
+  const catalog = result.booths.map(booth => window.festivalBoothDetails?.(booth) ?? booth);
+  boothMap = new Map(catalog.map(booth => [booth.id, booth]));
+  booths = catalog.filter(booth => !window.festivalBoothExcluded?.(booth));
 
   lastBoothCheck = Date.now();
 
@@ -1101,8 +1125,7 @@ function renderBoothOccupancy(currentCount) {
 
   if (occupancyRate >= 0.8) {
     level = 'high';
-    label = count > BOOTH_CAPACITY ? '정원 초과' :
-      count === BOOTH_CAPACITY ? '정원 도달' : '혼잡';
+    label = '혼잡';
   } else if (occupancyRate >= 0.5) {
     level = 'medium';
     label = '보통';
@@ -1124,7 +1147,7 @@ function renderBoothOccupancy(currentCount) {
   meter.appendChild(fill);
 
   occupancy.append(
-    makeText('span', (known ? count : '—') + ' / ' + BOOTH_CAPACITY + '명', 'boothCount'),
+    makeText('strong', known ? count + '명' : '—', 'boothCount'),
     meter,
     makeText('span', label, 'boothOccupancyLabel')
   );
@@ -1145,16 +1168,17 @@ function renderBooths() {
     const info = document.createElement('div');
     info.className = 'boothInfo';
 
-    info.append(
-      makeText('h3', booth.name),
-      makeText('p', booth.boothName, 'muted')
-    );
-
+    info.append(makeText('h3', booth.boothName || booth.name, 'boothTitle'));
     if (booth.location) {
-      info.append(makeText('p', '장소 ' + booth.location, 'boothPlace'));
+      info.append(makeText('p', booth.location, 'boothPlace'));
+    }
+    if (booth.boothName && booth.boothName !== booth.name) {
+      info.append(makeText('p', booth.name, 'muted boothClub'));
     }
     if (booth.description) {
-      info.append(makeText('p', booth.description, 'muted boothDescription'));
+      const description = makeText('details', '', 'boothDescription');
+      description.append(makeText('summary', '동아리 소개'), makeText('p', booth.description));
+      info.append(description);
     }
 
     row.append(info, renderBoothOccupancy(booth.currentCount));
