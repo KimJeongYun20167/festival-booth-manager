@@ -332,6 +332,17 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.boothPlace {
+  margin-top: 4px;
+  font-weight: 650;
+}
+
+.boothDescription {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
 .boothCount {
   font-size: 19px;
   font-weight: 700;
@@ -683,10 +694,11 @@ nav {
 <iframe name="festivalBoothGatewayFrame"
   title="부스 현황 통신" hidden></iframe>
 
+<script src="booth-catalog.js"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.6';
+const APP_VERSION = '3.7';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1037,7 +1049,7 @@ async function loadBoothsInternal() {
     throw new Error('부스 현황 응답 오류');
   }
 
-  booths = result.booths;
+  booths = result.booths.map(booth => window.festivalBoothDetails?.(booth) ?? booth);
 
   boothMap = new Map(
     booths.map(item => [item.id, item])
@@ -1129,6 +1141,13 @@ function renderBooths() {
       makeText('h3', booth.name),
       makeText('p', booth.boothName, 'muted')
     );
+
+    if (booth.location) {
+      info.append(makeText('p', '장소 ' + booth.location, 'boothPlace'));
+    }
+    if (booth.description) {
+      info.append(makeText('p', booth.description, 'muted boothDescription'));
+    }
 
     row.append(info, renderBoothOccupancy(booth.currentCount));
 
