@@ -35,7 +35,7 @@ body {
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont,
     "Noto Sans KR", sans-serif;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
 }
 
@@ -82,7 +82,7 @@ textarea:focus-visible {
   gap: 10px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 14px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
 }
 
@@ -90,12 +90,12 @@ textarea:focus-visible {
 
 .muted {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .field { margin: 20px 0; }
@@ -160,12 +160,12 @@ textarea {
   padding: 8px 0;
   min-height: 44px;
   color: var(--green);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .status {
   margin-top: 12px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -218,17 +218,38 @@ textarea {
   border: 1px solid var(--line);
   background: #eceee4;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 #qrStatus {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 650;
 }
 
 #qrGuide {
   margin: 10px 0 12px;
-  font-size: 14px;
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+#qrGuide.error { color: var(--red); }
+
+.refreshStateButton {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+}
+
+.refreshStateButton svg {
+  width: 25px;
+  height: 25px;
 }
 
 #currentBooth {
@@ -256,13 +277,13 @@ textarea {
 
 .reviewBooth {
   margin-top: 2px;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--muted);
 }
 
 .reviewNotice {
   margin: 22px 0 28px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.7;
   color: var(--muted);
 }
@@ -369,13 +390,13 @@ textarea {
 
 .boothSubtitle {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .boothDescription {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.45;
 }
 
@@ -422,7 +443,7 @@ textarea {
 }
 
 .boothOccupancyLabel {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 650;
 }
 
@@ -470,7 +491,7 @@ nav {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .navButton svg {
@@ -570,8 +591,12 @@ nav {
       <div class="heading">
         <div class="row">
           <h1>입·퇴장 QR</h1>
-          <button id="refreshStateBtn" class="textButton">
-            상태 새로고침
+          <button id="refreshStateBtn" class="refreshStateButton" type="button" aria-label="상태 새로고침">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2 6"></path>
+              <path d="M20 5v6h-6"></path>
+            </svg>
           </button>
         </div>
         <p id="currentBooth" class="muted"></p>
@@ -587,10 +612,6 @@ nav {
         </div>
 
         <p id="qrGuide"></p>
-
-        <button id="confirmScanBtn" class="primary">
-          입장 확인
-        </button>
 
         <button id="writeReviewBtn" class="primary" hidden>
           후기 작성하기
@@ -733,7 +754,7 @@ nav {
   name="festivalStudentGatewayFrame"
   title="서버 통신" hidden></iframe>
 <iframe name="festivalExitQrGatewayFrame" title="퇴장 QR 발급 통신" hidden></iframe>
-<iframe name="festivalExitStatusFrame" title="퇴장 상태 확인" hidden></iframe>
+<iframe name="festivalScanStatusFrame" title="입·퇴장 상태 확인" hidden></iframe>
 <iframe name="festivalBoothGatewayFrame"
   title="부스 현황 통신" hidden></iframe>
 
@@ -741,7 +762,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.14';
+const APP_VERSION = '3.15';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -768,7 +789,8 @@ let renderedQRToken = '';
 let renderedQRSize = 0;
 let exitQrView = null;
 let exitQrTimer = null;
-let exitStatusTimer = null;
+let scanStatusTimer = null;
+let scanStatusChecks = 0;
 const EXIT_QR_PATTERN = /^exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64}$/;
 
 let selectedClub = '';
@@ -783,10 +805,10 @@ let lastBoothCheck = 0;
 // 서버 통신
 // ========================================
 
-function api(action, data = {}, timeoutMs = 30000, backgroundExitStatus = false) {
+function api(action, data = {}, timeoutMs = 30000, backgroundScanStatus = false) {
 
   // 백그라운드 조회가 학생의 후기 작성이나 상태 확인을 막지 않도록 한다.
-  const target = backgroundExitStatus ? 'festivalExitStatusFrame'
+  const target = backgroundScanStatus ? 'festivalScanStatusFrame'
     : action === 'boothSnapshot'
     ? 'festivalBoothGatewayFrame'
     : action === 'studentExitQr' ? 'festivalExitQrGatewayFrame' : 'festivalStudentGatewayFrame';
@@ -932,7 +954,6 @@ function setBusy(value) {
     'differentLoginBtn',
     'logoutBtn',
     'refreshStateBtn',
-    'confirmScanBtn',
     'writeReviewBtn',
     'backReviewBtn'
   ].forEach(id => {
@@ -983,6 +1004,7 @@ function clearSession() {
   studentId = '';
   expiresAt = 0;
   state = null;
+  scanStatusChecks = 0;
   closeExitQr();
   renderedQRToken = '';
   renderedQRSize = 0;
@@ -1051,6 +1073,9 @@ function acceptState(result) {
     throw new Error('학생 상태 응답 오류');
   }
 
+  if (result.state !== state?.state || result.currentClubId !== state?.currentClubId) {
+    scanStatusChecks = 0;
+  }
   if (result.state !== 'exit_ready' || result.currentClubId !== state?.currentClubId) {
     closeExitQr();
   }
@@ -1437,7 +1462,7 @@ function renderCurrentBooth() {
 function closeExitQr() {
   clearTimeout(exitQrTimer);
   exitQrTimer = null;
-  stopExitStatusCheck();
+  stopScanStatusCheck();
   exitQrView = null;
 }
 
@@ -1454,8 +1479,7 @@ function refreshVisibleExitQr() {
 
   if (!exitQrView) {
     exitQrView = {
-      session, clubId: state.currentClubId, text: '', until: 0, loading: false, error: '',
-      checks: 0, checking: false
+      session, clubId: state.currentClubId, text: '', until: 0, loading: false, error: ''
     };
   }
 
@@ -1464,7 +1488,6 @@ function refreshVisibleExitQr() {
   const remaining = view.until - Date.now();
   if (remaining > 0) {
     exitQrTimer = setTimeout(refreshVisibleExitQr, remaining);
-    scheduleExitStatusCheck();
     return;
   }
 
@@ -1472,52 +1495,57 @@ function refreshVisibleExitQr() {
   if (!pending.has('festivalExitQrGatewayFrame')) void issueExitQr(view);
 }
 
-function stopExitStatusCheck() {
-  clearTimeout(exitStatusTimer);
-  exitStatusTimer = null;
+function stopScanStatusCheck() {
+  clearTimeout(scanStatusTimer);
+  scanStatusTimer = null;
 }
 
-function canCheckExitStatus(view) {
-  return canShowExitQr(view) && Boolean(view.text) && view.until > Date.now();
+function canCheckScanStatus() {
+  if (!session || tab !== 'qr' || document.hidden || !validExpiry(expiresAt) ||
+      $('qrAvailable').hidden || !$('qr').firstChild) return false;
+  if (state?.state === 'entry_ready') return true;
+  return canShowExitQr(exitQrView) && exitQrView.until > Date.now();
 }
 
-function scheduleExitStatusCheck() {
-  const view = exitQrView;
-  if (!canCheckExitStatus(view) || view.checking || exitStatusTimer !== null) return;
+function scheduleScanStatusCheck() {
+  if (!canCheckScanStatus() || scanStatusTimer !== null ||
+      pending.has('festivalScanStatusFrame')) return;
 
-  // 표시 중인 퇴장 QR만 확인한다. 대기가 길어지면 조회 간격을 늘린다.
-  const delay = (view.checks === 0 ? 6000 : view.checks < 4 ? 10000 : 18000) +
-    Math.random() * 3000;
-  exitStatusTimer = setTimeout(() => {
-    exitStatusTimer = null;
-    void checkExitStatus(view);
-  }, delay);
+  // 학생마다 요청 시점을 분산하고 오래 열어 뒀을 때는 조회 빈도를 줄인다.
+  const baseDelay = scanStatusChecks === 0 ? 6000 : scanStatusChecks < 4 ? 12000 : 24000;
+  scanStatusTimer = setTimeout(() => {
+    scanStatusTimer = null;
+    void checkScanStatus();
+  }, baseDelay + Math.random() * 6000);
 }
 
-async function checkExitStatus(view) {
-  if (!canCheckExitStatus(view)) return;
-  if (busy || pending.has('festivalExitStatusFrame')) {
-    scheduleExitStatusCheck();
+async function checkScanStatus() {
+  if (!canCheckScanStatus()) return;
+  if (busy || pending.has('festivalScanStatusFrame')) {
+    scheduleScanStatusCheck();
     return;
   }
 
   const previousState = state;
-  view.checking = true;
-  view.checks++;
+  const currentSession = session;
+  scanStatusChecks++;
   try {
-    const result = await api('studentState', { studentSession: view.session }, 12000, true);
-    if (!canCheckExitStatus(view) || busy || state !== previousState) return;
-    if (result.state !== 'exit_ready' || result.currentClubId !== view.clubId) {
-      acceptState(result);
-      if (!result.currentClubId) message('globalMessage', '퇴장 완료');
+    const result = await api('studentState', { studentSession: currentSession }, 12000, true);
+    if (session !== currentSession || state !== previousState ||
+        busy || !canCheckScanStatus()) return;
+    if (result.state === previousState.state && result.currentClubId === previousState.currentClubId) return;
+
+    acceptState(result);
+    if (previousState.state === 'entry_ready' && result.currentClubId) {
+      message('globalMessage', '입장 완료');
+    } else if (previousState.state === 'exit_ready' && !result.currentClubId) {
+      message('globalMessage', '퇴장 완료');
     }
   } catch (error) {
-    if (canCheckExitStatus(view) && !busy && state === previousState && isSessionError(error)) {
-      showExpiredLogin();
-    }
+    if (session === currentSession && state === previousState && !busy &&
+        canCheckScanStatus() && isSessionError(error)) showExpiredLogin();
   } finally {
-    view.checking = false;
-    scheduleExitStatusCheck();
+    scheduleScanStatusCheck();
   }
 }
 
@@ -1569,7 +1597,6 @@ function renderQR() {
 
   const status = $('qrStatus');
   const guide = $('qrGuide');
-  const confirm = $('confirmScanBtn');
   const reviewBtn = $('writeReviewBtn');
   const cover = $('qrCover');
   const validExitQr = canShowExitQr(exitQrView) && exitQrView.until > Date.now();
@@ -1581,7 +1608,6 @@ function renderQR() {
   status.textContent = '';
   guide.textContent = '';
 
-  confirm.hidden = true;
   reviewBtn.hidden = true;
   cover.textContent = '';
   cover.hidden = true;
@@ -1596,9 +1622,6 @@ function renderQR() {
 
       guide.textContent =
         '입장 시 관리자에게 보여주세요.';
-
-      confirm.textContent = '입장 확인';
-      confirm.hidden = false;
 
       break;
 
@@ -1678,7 +1701,7 @@ function renderQR() {
     renderedQRToken = qrText;
     renderedQRSize = size;
   }
-  $('qrAvailable').hidden = false;
+  scheduleScanStatusCheck();
 }
 
 // ========================================
@@ -2084,7 +2107,7 @@ async function submitReview() {
 function showTab(next) {
 
   clearTimeout(exitQrTimer);
-  stopExitStatusCheck();
+  stopScanStatusCheck();
   tab = next;
 
   ['qr', 'booths', 'history', 'review']
@@ -2205,10 +2228,6 @@ $('refreshStateBtn').addEventListener(
   'click', refreshState
 );
 
-$('confirmScanBtn').addEventListener(
-  'click', refreshState
-);
-
 $('refreshBoothsBtn').addEventListener(
   'click', refreshBooths
 );
@@ -2289,9 +2308,11 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => {
 
   clearTimeout(exitQrTimer);
-  stopExitStatusCheck();
-  if (exitQrView) renderQR();
-  if (!document.hidden) refreshVisibleExitQr();
+  stopScanStatusCheck();
+  if (!document.hidden && tab === 'qr') {
+    renderQR();
+    refreshVisibleExitQr();
+  }
 
   if (
     !document.hidden &&
