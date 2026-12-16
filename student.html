@@ -726,6 +726,7 @@ nav {
   name="festivalStudentGatewayFrame"
   title="서버 통신" hidden></iframe>
 <iframe name="festivalExitQrGatewayFrame" title="퇴장 QR 발급 통신" hidden></iframe>
+<iframe name="festivalExitStatusFrame" title="퇴장 상태 확인" hidden></iframe>
 <iframe name="festivalBoothGatewayFrame"
   title="부스 현황 통신" hidden></iframe>
 
@@ -733,7 +734,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.11';
+const APP_VERSION = '3.12';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -760,6 +761,7 @@ let renderedQRToken = '';
 let renderedQRSize = 0;
 let exitQrView = null;
 let exitQrTimer = null;
+let exitStatusTimer = null;
 const EXIT_QR_PATTERN = /^exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64}$/;
 
 let selectedClub = '';
@@ -774,10 +776,11 @@ let lastBoothCheck = 0;
 // 서버 통신
 // ========================================
 
-function api(action, data = {}, timeoutMs = 30000) {
+function api(action, data = {}, timeoutMs = 30000, backgroundExitStatus = false) {
 
-  // 부스 현황 조회가 학생 상태 확인이나 후기 요청을 막지 않도록 한다.
-  const target = action === 'boothSnapshot'
+  // 백그라운드 조회가 학생의 후기 작성이나 상태 확인을 막지 않도록 한다.
+  const target = backgroundExitStatus ? 'festivalExitStatusFrame'
+    : action === 'boothSnapshot'
     ? 'festivalBoothGatewayFrame'
     : action === 'studentExitQr' ? 'festivalExitQrGatewayFrame' : 'festivalStudentGatewayFrame';
 
@@ -1427,6 +1430,7 @@ function renderCurrentBooth() {
 function closeExitQr() {
   clearTimeout(exitQrTimer);
   exitQrTimer = null;
+  stopExitStatusCheck();
   exitQrView = null;
 }
 
@@ -1442,7 +1446,10 @@ function refreshVisibleExitQr() {
       tab !== 'qr' || document.hidden || !validExpiry(expiresAt)) return;
 
   if (!exitQrView) {
-    exitQrView = { session, clubId: state.currentClubId, text: '', until: 0, loading: false, error: '' };
+    exitQrView = {
+      session, clubId: state.currentClubId, text: '', until: 0, loading: false, error: '',
+      checks: 0, checking: false
+    };
   }
 
   const view = exitQrView;
@@ -1450,11 +1457,61 @@ function refreshVisibleExitQr() {
   const remaining = view.until - Date.now();
   if (remaining > 0) {
     exitQrTimer = setTimeout(refreshVisibleExitQr, remaining);
+    scheduleExitStatusCheck();
     return;
   }
 
   // A previous view's request can still be finishing on the same iframe.
   if (!pending.has('festivalExitQrGatewayFrame')) void issueExitQr(view);
+}
+
+function stopExitStatusCheck() {
+  clearTimeout(exitStatusTimer);
+  exitStatusTimer = null;
+}
+
+function canCheckExitStatus(view) {
+  return canShowExitQr(view) && Boolean(view.text) && view.until > Date.now();
+}
+
+function scheduleExitStatusCheck() {
+  const view = exitQrView;
+  if (!canCheckExitStatus(view) || view.checking || exitStatusTimer !== null) return;
+
+  // 표시 중인 퇴장 QR만 확인한다. 대기가 길어지면 조회 간격을 늘린다.
+  const delay = (view.checks === 0 ? 6000 : view.checks < 4 ? 10000 : 18000) +
+    Math.random() * 3000;
+  exitStatusTimer = setTimeout(() => {
+    exitStatusTimer = null;
+    void checkExitStatus(view);
+  }, delay);
+}
+
+async function checkExitStatus(view) {
+  if (!canCheckExitStatus(view)) return;
+  if (busy || pending.has('festivalExitStatusFrame')) {
+    scheduleExitStatusCheck();
+    return;
+  }
+
+  const previousState = state;
+  view.checking = true;
+  view.checks++;
+  try {
+    const result = await api('studentState', { studentSession: view.session }, 12000, true);
+    if (!canCheckExitStatus(view) || busy || state !== previousState) return;
+    if (result.state !== 'exit_ready' || result.currentClubId !== view.clubId) {
+      acceptState(result);
+      if (!result.currentClubId) message('globalMessage', '퇴장 완료');
+    }
+  } catch (error) {
+    if (canCheckExitStatus(view) && !busy && state === previousState && isSessionError(error)) {
+      showExpiredLogin();
+    }
+  } finally {
+    view.checking = false;
+    scheduleExitStatusCheck();
+  }
 }
 
 async function issueExitQr(view) {
@@ -1555,8 +1612,6 @@ function renderQR() {
       if (validExitQr) {
         qrText = exitQrView.text;
         guide.textContent = '퇴장 또는 다른 부스로 이동할 때 보여주세요.';
-        confirm.textContent = '처리 상태 확인';
-        confirm.hidden = false;
       } else {
         cover.textContent = exitQrView?.error ? '퇴장 QR을 표시하지 못했습니다.' : '퇴장 QR 발급 중';
         if (exitQrView?.error) {
@@ -2022,6 +2077,7 @@ async function submitReview() {
 function showTab(next) {
 
   clearTimeout(exitQrTimer);
+  stopExitStatusCheck();
   tab = next;
 
   ['qr', 'booths', 'history', 'review']
@@ -2226,6 +2282,7 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => {
 
   clearTimeout(exitQrTimer);
+  stopExitStatusCheck();
   if (exitQrView) renderQR();
   if (!document.hidden) refreshVisibleExitQr();
 
