@@ -908,6 +908,7 @@ select:focus-visible {
 <iframe name="festivalManagerCountFrame" title="부스 인원 조회" hidden></iframe>
 
 
+<script src="booth-catalog.js"></script>
 <script>
 'use strict';
 
@@ -916,7 +917,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1525,6 +1526,15 @@ function updateCameraRadios() {
 // 8. 관리자 화면 표시
 // ========================================
 
+function managerBoothLabel(data, club) {
+  const booth = {
+    name: data?.clubName || club?.name,
+    boothName: data?.boothName || club?.boothName || ''
+  };
+  const details = window.festivalBoothDetails?.(booth) ?? booth;
+  return [details.boothName, details.location].filter(Boolean).join(' · ');
+}
+
 function showManager(data) {
 
   const club = clubMap.get(clubId);
@@ -1534,10 +1544,7 @@ function showManager(data) {
     club?.name ||
     clubId;
 
-  $('boothName').textContent =
-    data.boothName ||
-    club?.boothName ||
-    '';
+  $('boothName').textContent = managerBoothLabel(data, club);
 
   $('currentCount').textContent =
     data.currentCount ?? '-';
@@ -1720,10 +1727,7 @@ function showResume(saved, data = null) {
     club?.name ||
     saved.clubId;
 
-  $('resumeBooth').textContent =
-    data?.boothName ||
-    club?.boothName ||
-    '';
+  $('resumeBooth').textContent = managerBoothLabel(data, club);
 
   $('resumeExpiry').textContent =
     '로그인 만료: ' +
