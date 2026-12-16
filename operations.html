@@ -239,7 +239,7 @@
           <h2 id="boothsHeading">부스별 운영 현황</h2>
         </div>
         <div class="filters boothTools">
-          <input id="boothSearch" type="search" aria-label="동아리 또는 부스 검색" placeholder="동아리·부스 검색" autocomplete="off">
+          <input id="boothSearch" type="search" aria-label="동아리, 부스 또는 장소 검색" placeholder="동아리·부스·장소 검색" autocomplete="off">
           <select id="boothFilter" aria-label="부스 혼잡도 필터">
             <option value="all">전체 혼잡도</option>
             <option value="full">정원 도달·초과</option>
@@ -348,6 +348,7 @@
 <iframe id="operationsGatewayFrame" name="festivalOperationsGatewayFrame"
   title="총괄 관리자 서버 통신" hidden></iframe>
 
+<script src="booth-catalog.js"></script>
 <script>
 'use strict';
 
@@ -751,7 +752,7 @@ async function refresh() {
       !validCount(data.pendingCount) || !validDate(data.checkedAt)
     ) throw new Error('운영 현황 응답을 확인할 수 없습니다.');
 
-    booths = data.booths;
+    booths = data.booths.map(booth => window.festivalBoothDetails?.(booth) ?? booth);
     boothNames = new Map(booths.map(booth => [booth.id, booth.name]));
     $('boothTotal').textContent = number.format(booths.length);
     $('insideTotal').textContent = number.format(data.insideCount);
@@ -819,7 +820,7 @@ function renderBooths() {
     const matchesCapacity = filter === 'full'
       ? booth.currentCount >= BOOTH_CAPACITY
       : filter === 'all' || occupancyLevel(booth.currentCount).key === filter;
-    return matchesCapacity && [booth.id, booth.name, booth.boothName].some(
+    return matchesCapacity && [booth.id, booth.name, booth.boothName, booth.location || ''].some(
       value => value.normalize().toLocaleLowerCase('ko').includes(query)
     );
   });
@@ -835,7 +836,8 @@ function renderBooths() {
     const row = element('tr');
     const heading = element('th', booth.name);
     heading.scope = 'row';
-    heading.append(element('span', booth.boothName, 'rowSubtitle'));
+    const detail = [booth.boothName, booth.location].filter(Boolean).join(' · ');
+    heading.append(element('span', detail, 'rowSubtitle'));
     row.append(
       heading,
       element('td', number.format(booth.currentCount) + ' / ' + BOOTH_CAPACITY + '명', 'numeric'),
