@@ -917,7 +917,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.7';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1270,7 +1270,8 @@ async function loadClubs() {
         item &&
         validClubId(item.id) &&
         !INACTIVE_CLUB_IDS.has(item.id) &&
-        item.active !== false
+        item.active !== false &&
+        !window.festivalBoothExcluded?.(item)
       )
 
       .map(item => ({
@@ -1291,13 +1292,8 @@ async function loadClubs() {
       );
     }
 
-    if (clubs.length !== 20) {
-
-      throw new Error(
-        '참여 동아리 수가 일치하지 않습니다. ' +
-        '조회된 동아리: ' +
-        clubs.length + '개'
-      );
+    if (!clubs.length) {
+      throw new Error('참여 동아리 목록이 비어 있습니다.');
     }
 
     clubs.sort((a, b) =>
@@ -1432,6 +1428,7 @@ function readSavedSession() {
       !/^[0-9a-f]{64}$/i.test(saved.session || '') ||
       !validClubId(saved.clubId) ||
       INACTIVE_CLUB_IDS.has(saved.clubId) ||
+      window.festivalBoothExcluded?.({ name: saved.clubName }) ||
       !Number.isFinite(saved.expiresAt) ||
       saved.expiresAt <= Date.now()
     ) {
@@ -1695,6 +1692,10 @@ async function verifySavedSession(saved) {
     throw new Error(
       '유효하지 않은 로그인 세션입니다.'
     );
+  }
+
+  if (window.festivalBoothExcluded?.({ name: result.clubName })) {
+    throw new Error('미참여 동아리입니다.');
   }
 
   const expiry = Math.min(
