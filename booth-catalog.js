@@ -38,6 +38,11 @@
     [normalize(name), { boothName, location, description }]
   ));
 
+  const excluded = new Set(['미토피아', 'EPC']);
+
+  window.festivalBoothCapacity = 14;
+  window.festivalBoothExcluded = booth => excluded.has(normalize(booth?.name));
+
   window.festivalBoothDetails = function (booth) {
     const official = details.get(normalize(booth.name));
     return official ? { ...booth, ...official } : booth;
