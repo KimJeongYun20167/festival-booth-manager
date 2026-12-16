@@ -917,7 +917,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -936,6 +936,7 @@ const SESSION_MS =
 const COUNT_REFRESH_MS = 60000;
 
 const API_TIMEOUT_MS = 30000;
+const AUTH_TIMEOUT_MS = 18000;
 
 const SCAN_COOLDOWN_MS = 5000;
 
@@ -1090,7 +1091,7 @@ function formatExpiry(value) {
 
 function api(action, data = {}) {
 
-  const channel = action === 'count' ? countGateway : mainGateway;
+  const channel = ['count', 'clubs'].includes(action) ? countGateway : mainGateway;
   return new Promise((resolve, reject) => {
 
     channel.queue.push({
@@ -1176,7 +1177,7 @@ function nextRequest(channel) {
       Object.assign(new Error('서버 응답 시간이 초과되었습니다.'), { code: 'GATEWAY_TIMEOUT' })
     );
 
-  }, API_TIMEOUT_MS);
+  }, ['login', 'restore'].includes(job.action) ? AUTH_TIMEOUT_MS : API_TIMEOUT_MS);
 
   channel.pending = {
     id: requestId,
@@ -1370,7 +1371,7 @@ async function loadClubs() {
 // 6. 로그인 세션 저장
 // ========================================
 
-function saveSession() {
+function saveSession(data) {
 
   if (!session || !clubId || !expiresAt) {
     return;
@@ -1383,7 +1384,9 @@ function saveSession() {
       JSON.stringify({
         session,
         clubId,
-        expiresAt
+        expiresAt,
+        clubName: data?.clubName || clubMap.get(clubId)?.name || '',
+        boothName: data?.boothName || clubMap.get(clubId)?.boothName || ''
       })
     );
 
@@ -1645,7 +1648,7 @@ async function login() {
 
     savedCandidate = null;
 
-    saveSession();
+    saveSession(result);
 
     $('code').value = '';
 
@@ -1713,85 +1716,20 @@ async function verifySavedSession(saved) {
 }
 
 
-function showResume(saved, data = null) {
+function showResume(saved) {
 
   const club = clubMap.get(saved.clubId);
+  savedCandidate = saved;
 
-  savedCandidate = {
-    ...saved,
-    data
-  };
-
-  $('resumeClub').textContent =
-    data?.clubName ||
-    club?.name ||
-    saved.clubId;
-
-  $('resumeBooth').textContent = managerBoothLabel(data, club);
-
-  $('resumeExpiry').textContent =
-    '로그인 만료: ' +
-    formatExpiry(
-      data?.expiresAt || saved.expiresAt
-    );
-
-  $('continueBtn').disabled = !data;
-
+  $('resumeClub').textContent = saved.clubName || club?.name || saved.clubId;
+  $('resumeBooth').textContent = managerBoothLabel(saved, club);
+  $('resumeExpiry').textContent = '로그인 만료: ' + formatExpiry(saved.expiresAt);
+  $('continueBtn').disabled = false;
   $('differentLoginBtn').disabled = false;
-
-  $('retryResumeBtn').hidden = Boolean(data);
-
+  $('retryResumeBtn').hidden = true;
   message('resumeMessage', '');
 
   showPage('resumePage');
-}
-
-
-async function restoreLogin() {
-
-  const saved = readSavedSession();
-
-  if (!saved) {
-
-    showPage('loginPage');
-
-    return;
-  }
-
-  try {
-
-    const result =
-      await verifySavedSession(saved);
-
-    showResume(saved, result);
-
-  } catch (error) {
-
-    if (isSessionError(error)) {
-
-      clearSession();
-
-      savedCandidate = null;
-
-      showPage('loginPage');
-
-      message(
-        'loginMessage',
-        '이전 로그인 정보가 만료되었습니다.'
-      );
-
-    } else {
-
-      showResume(saved);
-
-      message(
-        'resumeMessage',
-        '로그인 정보를 확인하지 못했습니다. ' +
-        '다시 확인해 주세요.',
-        'error'
-      );
-    }
-  }
 }
 
 
@@ -1825,11 +1763,12 @@ async function continuePreviousLogin() {
 
     expiresAt = result.expiresAt;
 
-    saveSession();
+    saveSession(result);
 
     savedCandidate = null;
 
     showManager(result);
+    if (!clubs.length) void loadClubs();
 
   } catch (error) {
 
@@ -1845,6 +1784,8 @@ async function continuePreviousLogin() {
         'loginMessage',
         '로그인 시간이 만료되었습니다.'
       );
+
+      if (!clubs.length) void loadClubs();
 
     } else {
 
@@ -1862,40 +1803,10 @@ async function continuePreviousLogin() {
     resumeBusy = false;
 
     $('continueBtn').disabled =
-      !savedCandidate?.data;
+      !savedCandidate;
 
     $('differentLoginBtn').disabled = false;
     $('retryResumeBtn').disabled = false;
-  }
-}
-
-
-async function retryPreviousLogin() {
-
-  if (resumeBusy) {
-    return;
-  }
-
-  resumeBusy = true;
-
-  $('retryResumeBtn').disabled = true;
-  $('continueBtn').disabled = true;
-  $('differentLoginBtn').disabled = true;
-
-  try {
-
-    await restoreLogin();
-
-  } finally {
-
-    resumeBusy = false;
-
-    $('retryResumeBtn').disabled = false;
-
-    $('continueBtn').disabled =
-      !savedCandidate?.data;
-
-    $('differentLoginBtn').disabled = false;
   }
 }
 
@@ -3514,7 +3425,7 @@ $('differentLoginBtn').addEventListener(
 
 $('retryResumeBtn').addEventListener(
   'click',
-  retryPreviousLogin
+  continuePreviousLogin
 );
 
 
@@ -3663,25 +3574,14 @@ async function initialize() {
 
   } catch (_) {}
 
-  const success = await loadClubs();
-
-  if (!success) {
-
-    const saved = readSavedSession();
-
-    if (saved) {
-
-      await restoreLogin();
-
-    } else {
-
-      showPage('loginPage');
-    }
-
+  const saved = readSavedSession();
+  if (saved) {
+    showResume(saved);
     return;
   }
 
-  await restoreLogin();
+  showPage('loginPage');
+  await loadClubs();
 }
 
 void initialize();
