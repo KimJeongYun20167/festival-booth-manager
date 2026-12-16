@@ -734,7 +734,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.13';
+const APP_VERSION = '3.12';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -760,7 +760,6 @@ let boothMap = new Map();
 let renderedQRToken = '';
 let renderedQRSize = 0;
 let exitQrView = null;
-let staticExitQr = false;
 let exitQrTimer = null;
 let exitStatusTimer = null;
 const EXIT_QR_PATTERN = /^exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64}$/;
@@ -977,7 +976,6 @@ function clearSession() {
   studentId = '';
   expiresAt = 0;
   state = null;
-  staticExitQr = false;
   closeExitQr();
   renderedQRToken = '';
   renderedQRSize = 0;
@@ -1046,12 +1044,9 @@ function acceptState(result) {
     throw new Error('학생 상태 응답 오류');
   }
 
-  const useStaticQr = result.exitQrMode === 'static' || staticExitQr;
-  if (result.state !== 'exit_ready' || result.currentClubId !== state?.currentClubId ||
-      useStaticQr !== staticExitQr) {
+  if (result.state !== 'exit_ready' || result.currentClubId !== state?.currentClubId) {
     closeExitQr();
   }
-  staticExitQr = useStaticQr;
   state = result;
 
   if (result.studentId) {
@@ -1458,12 +1453,6 @@ function refreshVisibleExitQr() {
   }
 
   const view = exitQrView;
-  if (staticExitQr) {
-    view.text = /^[a-f0-9]{64}$/.test(state.qrToken || '') ? state.qrToken : '';
-    view.until = expiresAt;
-    scheduleExitStatusCheck();
-    return;
-  }
   if (!canShowExitQr(view) || view.error || view.loading) return;
   const remaining = view.until - Date.now();
   if (remaining > 0) {
@@ -1511,8 +1500,7 @@ async function checkExitStatus(view) {
   try {
     const result = await api('studentState', { studentSession: view.session }, 12000, true);
     if (!canCheckExitStatus(view) || busy || state !== previousState) return;
-    if (result.state !== 'exit_ready' || result.currentClubId !== view.clubId ||
-        (result.exitQrMode === 'static' && !staticExitQr)) {
+    if (result.state !== 'exit_ready' || result.currentClubId !== view.clubId) {
       acceptState(result);
       if (!result.currentClubId) message('globalMessage', '퇴장 완료');
     }
@@ -1621,14 +1609,11 @@ function renderQR() {
 
       status.textContent = '후기 작성 완료';
 
-      const personalQr = staticExitQr && /^[a-f0-9]{64}$/.test(state.qrToken || '');
-      if (personalQr || validExitQr) {
-        qrText = personalQr ? state.qrToken : exitQrView.text;
+      if (validExitQr) {
+        qrText = exitQrView.text;
         guide.textContent = '퇴장 또는 다른 부스로 이동할 때 보여주세요.';
       } else {
-        cover.textContent = staticExitQr || exitQrView?.error
-          ? '퇴장 QR을 표시하지 못했습니다.' : '퇴장 QR 발급 중';
-        if (staticExitQr) guide.textContent = '상태 새로고침을 눌러 주세요.';
+        cover.textContent = exitQrView?.error ? '퇴장 QR을 표시하지 못했습니다.' : '퇴장 QR 발급 중';
         if (exitQrView?.error) {
           guide.textContent = exitQrView.error;
           guide.className = 'error';
