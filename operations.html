@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>총괄 관리자 · 2026 동아리 발표회</title>
+<link rel="stylesheet" href="assets/festival-typography.css">
 <style>
   :root {
     color-scheme: light;
@@ -26,13 +27,13 @@
     margin: 0;
     color: var(--text);
     background: var(--background);
-    font: 15px/1.55 system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font: 17.25px/1.55 var(--festival-font);
     word-break: keep-all;
   }
 
   h1, h2, p { margin: 0; }
-  h1 { font-size: clamp(32px, 5vw, 49px); letter-spacing: -.065em; line-height: 1.2; }
-  h2 { font-size: 21px; letter-spacing: -.04em; }
+  h1 { font-size: clamp(36.8px, 5.75vw, 56.35px); letter-spacing: -.065em; line-height: 1.2; }
+  h2 { font-size: 24.15px; letter-spacing: -.04em; }
   button, input, select { font: inherit; color: inherit; }
   button, select { cursor: pointer; }
 
@@ -52,7 +53,7 @@
   }
 
   .school { font-weight: 750; letter-spacing: -.025em; }
-  .event { margin-left: 12px; color: var(--muted); font-size: 13px; }
+  .event { margin-left: 12px; color: var(--muted); font-size: 14.95px; }
   .accessStatus {
     padding: 5px 11px;
     border: 1px solid var(--line);
@@ -60,7 +61,7 @@
     color: var(--green);
     background: var(--pale);
     white-space: nowrap;
-    font-size: 12px;
+    font-size: 13.8px;
     font-weight: 700;
   }
 
@@ -92,9 +93,9 @@
 
   .summary div { min-width: 0; padding: 17px 21px; }
   .summary div + div { border-left: 1px solid var(--line); }
-  .summary dt { color: var(--muted); font-size: 13px; font-weight: 650; }
-  .summary dd { margin: 2px 0 0; font-size: 15px; white-space: nowrap; }
-  .summary strong { margin-right: 4px; font-size: clamp(25px, 4vw, 36px); font-variant-numeric: tabular-nums; }
+  .summary dt { color: var(--muted); font-size: 14.95px; font-weight: 650; }
+  .summary dd { margin: 2px 0 0; font-size: 17.25px; white-space: nowrap; }
+  .summary strong { margin-right: 4px; font-size: clamp(28.75px, 4.6vw, 41.4px); font-variant-numeric: tabular-nums; }
 
   .overviewGrid { display: grid; grid-template-columns: minmax(0, 1fr) 264px; align-items: start; gap: 20px; }
   .panel { min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
@@ -111,18 +112,18 @@
     background: var(--surface);
   }
 
-  select { min-width: 0; font-size: 13px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  select { min-width: 0; font-size: 14.95px; }
+  table { width: 100%; border-collapse: collapse; font-size: 16.1px; }
   th, td { padding: 11px 13px; text-align: left; vertical-align: middle; }
-  thead th { background: var(--pale); color: var(--muted); font-size: 12px; font-weight: 700; }
+  thead th { background: var(--pale); color: var(--muted); font-size: 13.8px; font-weight: 700; }
   tbody tr + tr { border-top: 1px solid var(--line); }
   th:first-child, td:first-child { padding-left: 20px; }
   th:last-child, td:last-child { padding-right: 20px; }
   tbody th { font-weight: 700; overflow-wrap: anywhere; }
-  .rowSubtitle { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .rowSubtitle { display: block; color: var(--muted); font-size: 13.8px; font-weight: 400; }
   .numeric { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
-  .tableFooter { padding: 11px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-  .level { display: grid; justify-items: start; gap: 5px; font-size: 12px; font-weight: 700; }
+  .tableFooter { padding: 11px 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14.95px; }
+  .level { display: grid; justify-items: start; gap: 5px; font-size: 13.8px; font-weight: 700; }
   .low { color: var(--green); --meter-fill: #47824b; }
   .medium { color: var(--amber); --meter-fill: #cf9f12; }
   .high { color: var(--red); --meter-fill: #b53730; }
@@ -132,30 +133,30 @@
   .distribution { padding: 20px; }
   .distribution h2 { margin-bottom: 14px; }
   .distributionList { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-  .distributionLabel { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 650; }
+  .distributionLabel { display: flex; justify-content: space-between; align-items: center; font-size: 16.1px; font-weight: 650; }
   .distributionLabel span:last-child { font-variant-numeric: tabular-nums; }
   .distributionBar { height: 7px; margin-top: 5px; overflow: hidden; border-radius: 2px; background: var(--pale); }
   .distributionBar span { display: block; height: 100%; background: var(--meter-fill); }
-  .scale { margin-top: 15px; border-top: 1px solid var(--line); padding-top: 13px; color: var(--muted); font-size: 12px; }
+  .scale { margin-top: 15px; border-top: 1px solid var(--line); padding-top: 13px; color: var(--muted); font-size: 13.8px; }
 
   .searchPanel { padding: 20px; }
   .searchPanel h2 { margin-bottom: 14px; }
   .searchForm { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
   .searchForm label { display: grid; gap: 5px; flex: 0 1 215px; font-weight: 650; }
-  input { width: 100%; border-color: var(--sage, #a5ae90); font-size: 16px; }
+  input { width: 100%; border-color: var(--sage, #a5ae90); font-size: 18.4px; }
   .primary { border-color: var(--green); background: var(--green); padding-inline: 18px; color: white; font-weight: 700; }
   .secondary { font-weight: 650; }
   button:disabled { opacity: .55; cursor: not-allowed; }
   .loginPanel { max-width: 520px; }
   .sessionActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .updated { color: var(--muted); font-size: 13px; }
+  .updated { color: var(--muted); font-size: 14.95px; }
   .searchStatus { margin-top: 14px; color: var(--muted); }
   .searchStatus:empty { display: none; }
   .searchStatus.error { color: var(--red); }
   .studentDetails { margin-top: 16px; }
   .studentDetails .summary { margin: 0; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; }
   .studentDetails .summary dd { white-space: normal; }
-  .studentDetails .summary strong { font-size: 20px; }
+  .studentDetails .summary strong { font-size: 23px; }
   .visitsHeading { padding: 15px 20px; }
   .visitTime { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .empty { padding: 20px; color: var(--muted); }
@@ -181,7 +182,7 @@
     .boothTools { padding-inline: 12px; }
     .overviewGrid { gap: 15px; }
     .distribution, .searchPanel { padding: 13px; }
-    th, td { padding-inline: 6px; font-size: 12px; }
+    th, td { padding-inline: 6px; font-size: 13.8px; }
     th:first-child, td:first-child { padding-left: 10px; }
     th:last-child, td:last-child { padding-right: 10px; }
     .meter { width: 54px; }

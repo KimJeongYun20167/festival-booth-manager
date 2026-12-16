@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>2026 동아리 발표회</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="assets/festival-typography.css">
 <style>
 :root {
   color-scheme: light;
@@ -33,9 +34,8 @@ body {
   background-size: auto, max(100%, 760px) auto;
   background-repeat: repeat, repeat-y;
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont,
-    "Noto Sans KR", sans-serif;
-  font-size: 16px;
+  font-family: var(--festival-font);
+  font-size: 18.4px;
   line-height: 1.6;
 }
 
@@ -48,13 +48,13 @@ main {
 h1, h2, h3, p { margin: 0; }
 
 h1 {
-  font-size: 26px;
+  font-size: 29.9px;
   letter-spacing: -.7px;
   line-height: 1.4;
 }
 
-h2 { font-size: 20px; }
-h3 { font-size: 16px; }
+h2 { font-size: 23px; }
+h3 { font-size: 18.4px; }
 
 button, input, textarea { font: inherit; }
 
@@ -82,7 +82,7 @@ textarea:focus-visible {
   gap: 10px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 14px;
-  font-size: 15px;
+  font-size: 17.25px;
   color: var(--muted);
 }
 
@@ -90,12 +90,12 @@ textarea:focus-visible {
 
 .muted {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 17.25px;
 }
 
 .small {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 17.25px;
 }
 
 .field { margin: 20px 0; }
@@ -113,7 +113,7 @@ input, textarea {
   border: 1px solid var(--sage);
   border-radius: 6px;
   padding: 12px;
-  font-size: 16px;
+  font-size: 18.4px;
 }
 
 textarea {
@@ -150,7 +150,7 @@ textarea {
 
 .resumeStudent {
   margin: 3px 0 6px;
-  font-size: 24px;
+  font-size: 27.6px;
   font-weight: 700;
 }
 
@@ -160,12 +160,12 @@ textarea {
   padding: 8px 0;
   min-height: 44px;
   color: var(--green);
-  font-size: 15px;
+  font-size: 17.25px;
 }
 
 .status {
   margin-top: 12px;
-  font-size: 15px;
+  font-size: 17.25px;
   color: var(--muted);
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -218,17 +218,17 @@ textarea {
   border: 1px solid var(--line);
   background: #eceee4;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 17.25px;
 }
 
 #qrStatus {
-  font-size: 15px;
+  font-size: 17.25px;
   font-weight: 650;
 }
 
 #qrGuide {
   margin: 10px 0 12px;
-  font-size: 19px;
+  font-size: 21.85px;
   font-weight: 650;
   color: var(--text);
 }
@@ -264,26 +264,26 @@ textarea {
 }
 
 .reviewHeading h1 {
-  font-size: 27px;
+  font-size: 31.05px;
   font-weight: 700;
   letter-spacing: -.8px;
 }
 
 .reviewClub {
   margin-top: 14px;
-  font-size: 16px;
+  font-size: 18.4px;
   font-weight: 650;
 }
 
 .reviewBooth {
   margin-top: 2px;
-  font-size: 15px;
+  font-size: 17.25px;
   color: var(--muted);
 }
 
 .reviewNotice {
   margin: 22px 0 28px;
-  font-size: 15px;
+  font-size: 17.25px;
   line-height: 1.7;
   color: var(--muted);
 }
@@ -296,7 +296,7 @@ textarea {
 
 .reviewLabel {
   display: block;
-  font-size: 15px;
+  font-size: 17.25px;
   font-weight: 650;
   margin-bottom: 12px;
 }
@@ -340,7 +340,7 @@ textarea {
   border: 1px solid var(--sage);
   border-radius: 5px;
   padding: 14px;
-  font-size: 16px;
+  font-size: 18.4px;
   line-height: 1.7;
   resize: vertical;
 }
@@ -377,26 +377,26 @@ textarea {
 }
 
 .boothTitle {
-  font-size: clamp(21px, 5vw, 25px);
+  font-size: clamp(24.15px, 5.75vw, 28.75px);
   font-weight: 750;
   line-height: 1.25;
 }
 
 .boothPlace {
   margin-top: 6px;
-  font-size: 18px;
+  font-size: 20.7px;
   font-weight: 700;
 }
 
 .boothSubtitle {
   margin-top: 4px;
-  font-size: 15px;
+  font-size: 17.25px;
 }
 
 .boothDescription {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 17.25px;
   line-height: 1.45;
 }
 
@@ -410,7 +410,7 @@ textarea {
 }
 
 .boothCount {
-  font-size: 26px;
+  font-size: 29.9px;
   line-height: 1.15;
   font-weight: 700;
   white-space: nowrap;
@@ -443,7 +443,7 @@ textarea {
 }
 
 .boothOccupancyLabel {
-  font-size: 15px;
+  font-size: 17.25px;
   font-weight: 650;
 }
 
@@ -457,7 +457,7 @@ textarea {
 
 .summary strong {
   display: block;
-  font-size: 28px;
+  font-size: 32.2px;
   line-height: 1.4;
 }
 
@@ -491,7 +491,7 @@ nav {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 15px;
+  font-size: 17.25px;
 }
 
 .navButton svg {
@@ -762,7 +762,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.16';
+const APP_VERSION = '3.17';
 
 const API_URL =
   'https://script.google.com/macros/s/' +

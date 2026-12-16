@@ -1,0 +1,15 @@
+@font-face {
+  font-family: "Black Han Sans";
+  src: url("./black-han-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --festival-font: "Black Han Sans", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+body {
+  font-synthesis-weight: none;
+}

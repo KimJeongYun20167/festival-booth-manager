@@ -11,7 +11,8 @@
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
-  <style>
+  <link rel="stylesheet" href="assets/festival-typography.css">
+<style>
     * {
       box-sizing: border-box;
     }
@@ -19,7 +20,8 @@
     body {
       margin: 0;
       padding: 20px;
-      font-family: Arial, sans-serif;
+      font-family: var(--festival-font);
+      font-size: 18px;
       background: #f4f6fb;
       color: #222;
       text-align: center;
@@ -35,11 +37,12 @@
     }
 
     h1 {
-      font-size: 22px;
+      font-size: 25.3px;
       line-height: 1.5;
     }
 
     button {
+      font-family: inherit;
       display: block;
       width: 100%;
       padding: 14px;
@@ -48,7 +51,7 @@
       border-radius: 10px;
       background: #3858d6;
       color: white;
-      font-size: 16px;
+      font-size: 18.4px;
       font-weight: bold;
     }
 
@@ -88,7 +91,7 @@
     }
 
     .small {
-      font-size: 13px;
+      font-size: 14.95px;
       color: #777;
       line-height: 1.6;
     }
