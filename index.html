@@ -916,7 +916,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -3122,7 +3122,7 @@ async function scanSuccess(value) {
 
   lastSeenAt = now;
 
-  if (!/^[0-9a-f]{64}$/.test(token)) {
+  if (!/^(?:[a-f0-9]{64}|exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64})$/.test(token)) {
 
     showResult(
       '유효하지 않은 QR\n' +
@@ -3215,6 +3215,11 @@ async function scanSuccess(value) {
       : '';
 
     switch (result.action) {
+
+      case 'exit_qr_required':
+
+        showResult(result.message, 'error');
+        break;
 
       case 'entered':
 
