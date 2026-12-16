@@ -333,40 +333,36 @@ textarea {
 }
 
 .boothCount {
-  font-size: 23px;
-  color: var(--green);
+  font-size: 19px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .boothOccupancy {
-  flex: 0 0 90px;
+  flex: 0 0 100px;
   display: grid;
   justify-items: end;
   gap: 4px;
   color: var(--muted);
 }
 
-.boothOccupancy[data-level="low"] { color: var(--green); }
-.boothOccupancy[data-level="medium"] { color: #865916; }
-.boothOccupancy[data-level="high"] { color: var(--red); }
-
-.boothOccupancy .boothCount { color: inherit; }
+.boothOccupancy[data-level="low"] { color: var(--green); --meter-fill: #47824b; }
+.boothOccupancy[data-level="medium"] { color: #79550b; --meter-fill: #cf9f12; }
+.boothOccupancy[data-level="high"] { color: var(--red); --meter-fill: #b53730; }
 
 .boothMeter {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
   width: 100%;
-}
-
-.boothMeterSegment {
-  height: 7px;
-  border-radius: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 5px;
   background: var(--line);
 }
 
-.boothMeterSegment.filled { background: currentColor; }
+.boothMeterFill {
+  display: block;
+  height: 100%;
+  background: var(--meter-fill, currentColor);
+}
 
 .boothOccupancyLabel {
   font-size: 12px;
@@ -511,7 +507,7 @@ nav {
 
     <p id="globalMessage" class="status" aria-live="polite"></p>
 
-    <!-- QR 상시 표시 화면 -->
+    <!-- 학생 QR 화면 -->
 
     <section id="qrPage">
 
@@ -530,6 +526,7 @@ nav {
         <p id="qrStatus"></p>
 
         <div id="qr"></div>
+        <p id="qrLock" class="error" hidden>🔒 퇴장 QR 잠김</p>
 
         <p id="qrGuide"></p>
 
@@ -537,6 +534,7 @@ nav {
           입장 확인
         </button>
 
+        <button id="exitQrBtn" class="primary" hidden>퇴장 QR 표시</button>
         <button id="writeReviewBtn" class="primary" hidden>
           후기 작성하기
         </button>
@@ -681,13 +679,14 @@ nav {
 <iframe id="gatewayFrame"
   name="festivalStudentGatewayFrame"
   title="서버 통신" hidden></iframe>
+<iframe name="festivalExitQrGatewayFrame" title="퇴장 QR 발급 통신" hidden></iframe>
 <iframe name="festivalBoothGatewayFrame"
   title="부스 현황 통신" hidden></iframe>
 
 <script>
 'use strict';
 
-const APP_VERSION = '3.5';
+const APP_VERSION = '3.6';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -695,6 +694,7 @@ const API_URL =
   'MnQMQWogE8ZpdqH_eCfsmgI64qDYz8LxMfA8p9/exec';
 
 const STORAGE_KEY = 'festival_student_session_v3';
+const BOOTH_CAPACITY = 20;
 
 const $ = id => document.getElementById(id);
 
@@ -711,6 +711,9 @@ let booths = [];
 let boothMap = new Map();
 let renderedQRToken = '';
 let renderedQRSize = 0;
+let exitQrView = null;
+let exitQrTimer = null;
+const EXIT_QR_PATTERN = /^exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64}$/;
 
 let selectedClub = '';
 let rating = 0;
@@ -729,7 +732,7 @@ function api(action, data = {}) {
   // 부스 현황 조회가 학생 상태 확인이나 후기 요청을 막지 않도록 한다.
   const target = action === 'boothSnapshot'
     ? 'festivalBoothGatewayFrame'
-    : 'festivalStudentGatewayFrame';
+    : action === 'studentExitQr' ? 'festivalExitQrGatewayFrame' : 'festivalStudentGatewayFrame';
 
   if (pending.has(target)) {
     return Promise.reject(
@@ -873,6 +876,7 @@ function setBusy(value) {
     'logoutBtn',
     'refreshStateBtn',
     'confirmScanBtn',
+    'exitQrBtn',
     'writeReviewBtn',
     'backReviewBtn'
   ].forEach(id => {
@@ -923,6 +927,7 @@ function clearSession() {
   studentId = '';
   expiresAt = 0;
   state = null;
+  closeExitQr();
   renderedQRToken = '';
   renderedQRSize = 0;
   selectedClub = '';
@@ -990,6 +995,9 @@ function acceptState(result) {
     throw new Error('학생 상태 응답 오류');
   }
 
+  if (result.state !== 'exit_ready' || result.currentClubId !== state?.currentClubId) {
+    closeExitQr();
+  }
   state = result;
 
   if (result.studentId) {
@@ -1067,22 +1075,20 @@ function renderBoothOccupancy(currentCount) {
   const value = String(currentCount ?? '').trim();
   const count = /^\d+$/.test(value) ? Number(value) : NaN;
   const known = Number.isSafeInteger(count);
+  const occupancyRate = known ? count / BOOTH_CAPACITY : 0;
   let level = 'unknown';
   let label = '인원 미확인';
-  let filled = 0;
 
-  if (known && count >= 10) {
+  if (occupancyRate >= 0.8) {
     level = 'high';
-    label = '혼잡';
-    filled = 3;
-  } else if (known && count >= 5) {
+    label = count > BOOTH_CAPACITY ? '정원 초과' :
+      count === BOOTH_CAPACITY ? '정원 도달' : '혼잡';
+  } else if (occupancyRate >= 0.5) {
     level = 'medium';
     label = '보통';
-    filled = 2;
   } else if (known) {
     level = 'low';
     label = '여유';
-    filled = count > 0 ? 1 : 0;
   }
 
   const occupancy = document.createElement('div');
@@ -1093,15 +1099,12 @@ function renderBoothOccupancy(currentCount) {
   meter.className = 'boothMeter';
   meter.setAttribute('aria-hidden', 'true');
 
-  for (let index = 0; index < 3; index++) {
-    const segment = document.createElement('span');
-    segment.className = 'boothMeterSegment';
-    segment.classList.toggle('filled', index < filled);
-    meter.appendChild(segment);
-  }
+  const fill = makeText('span', '', 'boothMeterFill');
+  fill.style.width = Math.round(Math.min(occupancyRate, 1) * 100) + '%';
+  meter.appendChild(fill);
 
   occupancy.append(
-    makeText('span', known ? count + '명' : '—', 'boothCount'),
+    makeText('span', (known ? count : '—') + ' / ' + BOOTH_CAPACITY + '명', 'boothCount'),
     meter,
     makeText('span', label, 'boothOccupancyLabel')
   );
@@ -1339,6 +1342,7 @@ async function refreshState() {
 
   } catch (error) {
 
+    closeExitQr();
     $('qr').replaceChildren();
     $('qrAvailable').hidden = true;
 
@@ -1352,7 +1356,7 @@ async function refreshState() {
 }
 
 // ========================================
-// QR 상시 표시
+// 입장 QR 및 5분 퇴장 QR
 // ========================================
 
 function renderCurrentBooth() {
@@ -1367,6 +1371,64 @@ function renderCurrentBooth() {
       : '';
 }
 
+function closeExitQr() {
+  clearTimeout(exitQrTimer);
+  exitQrTimer = null;
+  exitQrView = null;
+}
+
+function canShowExitQr(view) {
+  return Boolean(view && exitQrView === view && session === view.session &&
+    state?.state === 'exit_ready' && state.currentClubId === view.clubId &&
+    tab === 'qr' && !document.hidden && validExpiry(expiresAt));
+}
+
+function refreshVisibleExitQr() {
+  clearTimeout(exitQrTimer);
+  const view = exitQrView;
+  if (!canShowExitQr(view)) return;
+  const remaining = view.until - Date.now();
+  if (remaining > 0) {
+    exitQrTimer = setTimeout(refreshVisibleExitQr, remaining);
+    return;
+  }
+  if (!view.loading) void issueExitQr(view);
+}
+
+async function issueExitQr(view) {
+  view.loading = true;
+  view.text = '';
+  renderQR();
+  const requestedAt = Date.now();
+
+  try {
+    const result = await api('studentExitQr', { studentSession: view.session });
+    if (exitQrView !== view || session !== view.session) return;
+    if (!result?.state) throw new Error('퇴장 QR 응답을 확인할 수 없습니다.');
+    if (result.state.state !== 'exit_ready' || result.state.currentClubId !== view.clubId) {
+      acceptState(result.state);
+      return;
+    }
+
+    const duration = result.expiresAt - result.issuedAt;
+    if (!EXIT_QR_PATTERN.test(result.qrText || '') || duration !== 300000 ||
+        requestedAt + duration <= Date.now()) {
+      throw new Error('퇴장 QR을 표시하지 못했습니다. 다시 시도해 주세요.');
+    }
+    view.text = result.qrText;
+    view.until = requestedAt + duration;
+    message('globalMessage', '');
+  } catch (error) {
+    if (exitQrView !== view || session !== view.session) return;
+    closeExitQr();
+    handleError(error);
+  } finally {
+    view.loading = false;
+    if (session === view.session) renderQR();
+    if (exitQrView === view) refreshVisibleExitQr();
+  }
+}
+
 function renderQR() {
 
   if (!state) return;
@@ -1377,6 +1439,10 @@ function renderQR() {
   const guide = $('qrGuide');
   const confirm = $('confirmScanBtn');
   const reviewBtn = $('writeReviewBtn');
+  const exitQrBtn = $('exitQrBtn');
+  const lock = $('qrLock');
+  const validExitQr = canShowExitQr(exitQrView) && exitQrView.until > Date.now();
+  let qrText = '';
 
   status.className = 'success';
   guide.className = 'muted';
@@ -1386,12 +1452,16 @@ function renderQR() {
 
   confirm.hidden = true;
   reviewBtn.hidden = true;
+  exitQrBtn.hidden = true;
+  lock.hidden = true;
 
   // 상태별 안내 및 버튼
 
   switch (state.state) {
 
     case 'entry_ready':
+
+      if (/^[a-f0-9]{64}$/.test(state.qrToken || '')) qrText = state.qrToken;
 
       guide.textContent =
         '입장 시 관리자에게 보여주세요.';
@@ -1404,6 +1474,7 @@ function renderQR() {
     case 'review_required':
 
       status.textContent = '체험 중';
+      lock.hidden = false;
 
       guide.textContent =
         '퇴장 전 후기를 작성해 주세요.';
@@ -1419,11 +1490,16 @@ function renderQR() {
 
       status.textContent = '후기 작성 완료';
 
-      guide.textContent =
-        '퇴장 시 관리자에게 보여주세요.';
-
-      confirm.textContent = '퇴장 확인';
-      confirm.hidden = false;
+      if (validExitQr) {
+        qrText = exitQrView.text;
+        guide.textContent = '퇴장 또는 다른 부스로 이동할 때 보여주세요.';
+        confirm.textContent = '처리 상태 확인';
+        confirm.hidden = false;
+      } else if (exitQrView?.loading) {
+        guide.textContent = '퇴장 QR 발급 중';
+      } else {
+        exitQrBtn.hidden = false;
+      }
 
       break;
 
@@ -1441,21 +1517,12 @@ function renderQR() {
       break;
   }
 
-  // 모든 상태에서 동일한 개인 QR 표시
-
-  if (
-    typeof QRCode === 'undefined' ||
-    !/^[a-f0-9]{64}$/.test(state.qrToken || '')
-  ) {
+  $('qrAvailable').hidden = false;
+  if (!qrText || typeof QRCode === 'undefined') {
     $('qr').replaceChildren();
-    $('qrAvailable').hidden = true;
-
-    message(
-      'globalMessage',
-      'QR을 불러오지 못했습니다. 상태 새로고침을 눌러 주세요.',
-      true
-    );
-
+    if (qrText || state.state === 'entry_ready') {
+      guide.textContent = 'QR을 불러오지 못했습니다. 상태 새로고침을 눌러 주세요.';
+    }
     return;
   }
 
@@ -1467,20 +1534,20 @@ function renderQR() {
 
   if (
     !qr.firstChild ||
-    renderedQRToken !== state.qrToken ||
+    renderedQRToken !== qrText ||
     renderedQRSize !== size
   ) {
     $('qrAvailable').hidden = true;
     qr.replaceChildren();
     new QRCode(qr, {
-      text: state.qrToken,
+      text: qrText,
       width: size,
       height: size,
       colorDark: '#20251C',
       colorLight: '#FFFFFF',
       correctLevel: QRCode.CorrectLevel.M
     });
-    renderedQRToken = state.qrToken;
+    renderedQRToken = qrText;
     renderedQRSize = size;
   }
   $('qrAvailable').hidden = false;
@@ -1893,7 +1960,9 @@ async function submitReview() {
 
 function showTab(next) {
 
+  if (next !== 'qr') closeExitQr();
   tab = next;
+  if (next === 'qr') renderQR();
 
   ['qr', 'booths', 'history', 'review']
     .forEach(name => {
@@ -2008,6 +2077,17 @@ $('refreshStateBtn').addEventListener(
   'click', refreshState
 );
 
+$('exitQrBtn').addEventListener('click', () => {
+  if (busy || !session || tab !== 'qr' || state?.state !== 'exit_ready') return;
+  if (pending.has('festivalExitQrGatewayFrame')) {
+    message('globalMessage', '이전 QR 발급 요청이 끝난 후 다시 눌러 주세요.');
+    return;
+  }
+  closeExitQr();
+  exitQrView = { session, clubId: state.currentClubId, text: '', until: 0, loading: false };
+  refreshVisibleExitQr();
+});
+
 $('confirmScanBtn').addEventListener(
   'click', refreshState
 );
@@ -2087,6 +2167,10 @@ document.querySelectorAll('.navButton')
 
 document.addEventListener('visibilitychange', () => {
 
+  clearTimeout(exitQrTimer);
+  if (exitQrView) renderQR();
+  if (!document.hidden) refreshVisibleExitQr();
+
   if (
     !document.hidden &&
     session &&
@@ -2116,6 +2200,7 @@ window.addEventListener('pageshow', event => {
 
 window.addEventListener('pagehide', () => {
 
+  closeExitQr();
   if (tab === 'review') {
     saveDraft();
   }
