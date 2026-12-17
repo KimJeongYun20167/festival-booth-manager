@@ -34,3 +34,39 @@ h1, h2, h3, h4, h5, h6 {
   width: 25px;
   height: 25px;
 }
+
+.loadingSpinner,
+[data-waiting]:not(:empty)::before {
+  box-sizing: border-box;
+  visibility: hidden;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+  border-radius: 50%;
+  animation: festival-spinner-reveal 0s .35s forwards,
+    festival-spinner-turn .85s .35s linear infinite;
+}
+
+[data-waiting]:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: .85em;
+  height: .85em;
+  margin-inline-end: .55em;
+  vertical-align: -.06em;
+}
+
+@keyframes festival-spinner-reveal {
+  to { visibility: visible; }
+}
+
+@keyframes festival-spinner-turn {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingSpinner,
+  [data-waiting]:not(:empty)::before {
+    animation-name: festival-spinner-reveal;
+  }
+}
