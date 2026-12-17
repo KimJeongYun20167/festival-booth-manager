@@ -733,7 +733,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.20';
+const APP_VERSION = '2.21';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -2912,6 +2912,7 @@ async function scanSuccess(value) {
         break;
 
       case 'entered':
+      case 'transferred':
 
         showResult(
           '입장 완료' +
@@ -2927,22 +2928,6 @@ async function scanSuccess(value) {
         showResult(
           '퇴장 완료' +
           successDetails,
-          'success'
-        );
-
-        break;
-
-
-      case 'transferred':
-
-        showResult(
-          '이동 입장 완료' +
-          successDetails +
-          (
-            otherName
-              ? '\n이전 부스: ' + otherName
-              : ''
-          ),
           'success'
         );
 
