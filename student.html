@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>2026 대전노은고등학교 동아리 발표회</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="assets/festival-typography.css?v=2">
+<link rel="stylesheet" href="assets/festival-typography.css?v=3">
 <style>
 :root {
   color-scheme: light;
@@ -243,12 +243,20 @@ textarea {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
   padding: 24px;
   border: 1px solid var(--line);
   background: #eceee4;
   color: var(--muted);
   font-size: 17.25px;
+}
+
+.qrLockImage {
+  display: block;
+  width: clamp(64px, 22vw, 96px);
+  height: auto;
 }
 
 .attendanceStatus {
@@ -648,7 +656,11 @@ nav {
 
         <div id="qrStage" class="qrStage">
           <div id="qr"></div>
-          <div id="qrCover" class="qrCover" aria-live="polite" hidden></div>
+          <div id="qrCover" class="qrCover" aria-live="polite" hidden>
+            <img id="qrLockImage" class="qrLockImage" src="assets/qr-heart-lock.webp"
+              width="240" height="300" alt="" loading="lazy" decoding="async" hidden>
+            <span id="qrCoverText"></span>
+          </div>
         </div>
 
         <p id="qrGuide"></p>
@@ -808,7 +820,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.21';
+const APP_VERSION = '3.22';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1698,6 +1710,8 @@ function renderQR() {
   const guide = $('qrGuide');
   const reviewBtn = $('writeReviewBtn');
   const cover = $('qrCover');
+  const coverText = $('qrCoverText');
+  const lockImage = $('qrLockImage');
   const validExitQr = canShowExitQr(exitQrView) && exitQrView.until > Date.now();
   let qrText = '';
 
@@ -1708,7 +1722,8 @@ function renderQR() {
   guide.textContent = '';
 
   reviewBtn.hidden = true;
-  cover.textContent = '';
+  coverText.textContent = '';
+  lockImage.hidden = true;
   cover.hidden = true;
 
   // 상태별 안내 및 버튼
@@ -1726,7 +1741,8 @@ function renderQR() {
 
     case 'review_required':
 
-      cover.textContent = '후기 작성 후 퇴장 QR이 표시됩니다.';
+      lockImage.hidden = false;
+      coverText.textContent = '후기 작성 후 퇴장 QR이 표시됩니다.';
 
       reviewBtn.textContent = '후기 작성하기';
       reviewBtn.hidden = false;
@@ -1741,7 +1757,7 @@ function renderQR() {
         qrText = exitQrView.text;
         guide.textContent = '퇴장 또는 다른 부스로 이동할 때 보여주세요.';
       } else {
-        cover.textContent = exitQrView?.error ? '퇴장 QR을 표시하지 못했습니다.' : '퇴장 QR 발급 중';
+        coverText.textContent = exitQrView?.error ? '퇴장 QR을 표시하지 못했습니다.' : '퇴장 QR 발급 중';
         if (exitQrView?.error) {
           guide.textContent = exitQrView.error;
           guide.className = 'error';
@@ -1752,9 +1768,10 @@ function renderQR() {
 
     case 'pending_reviews':
 
+      lockImage.hidden = false;
       status.textContent = '미작성 후기 있음';
       status.className = 'error';
-      cover.textContent = '입장 QR 잠김';
+      coverText.textContent = '입장 QR 잠김';
 
       guide.textContent =
         '남은 후기를 작성한 후 입장할 수 있습니다.';
@@ -1770,8 +1787,8 @@ function renderQR() {
   if (!qrText || typeof QRCode === 'undefined') {
     qr.replaceChildren();
     cover.hidden = false;
-    if (!cover.textContent) {
-      cover.textContent = 'QR을 불러오지 못했습니다.';
+    if (!coverText.textContent) {
+      coverText.textContent = 'QR을 불러오지 못했습니다.';
       guide.textContent = '회전 화살표를 눌러 다시 확인해 주세요.';
     }
     return;
