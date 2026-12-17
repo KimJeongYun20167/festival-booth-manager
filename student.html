@@ -314,6 +314,12 @@ textarea {
   color: var(--green);
 }
 
+.attendanceStatus[data-state="pending"] {
+  border-color: #563910;
+  background: rgb(255 248 235 / 62%);
+  color: #563910;
+}
+
 #currentBooth:empty {
   display: none;
 }
@@ -882,11 +888,11 @@ nav {
   title="부스 현황 통신" hidden></iframe>
 
 <script src="booth-catalog.js"></script>
-<script src="student-entry-realtime.js"></script>
+<script src="student-entry-realtime.js?v=2"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.27';
+const APP_VERSION = '3.28';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -916,11 +922,13 @@ let exitQrView = null;
 let exitQrTimer = null;
 let scanStatusTimer = null;
 let scanStatusChecks = 0;
-let entryRefreshPending = false;
+let entryRefreshPending = '';
+let entryConfirmationSession = '';
+let manualAttendanceStatus = '';
 const entryRealtime = window.createFestivalEntryRealtime?.({
   requestAuth: currentSession => api('studentEntryRealtime', { studentSession: currentSession }, 12000),
-  onEntry: () => {
-    entryRefreshPending = true;
+  onEntry: ({ initial } = {}) => {
+    entryRefreshPending = initial ? 'initial' : 'live';
     stopScanStatusCheck();
     scheduleScanStatusCheck();
   },
@@ -1149,7 +1157,9 @@ function clearSession() {
   state = null;
   lastExitedClubId = '';
   scanStatusChecks = 0;
-  entryRefreshPending = false;
+  entryRefreshPending = '';
+  entryConfirmationSession = '';
+  manualAttendanceStatus = '';
   entryRealtime?.clear();
   closeExitQr();
   renderedQRToken = '';
@@ -1236,7 +1246,7 @@ function acceptState(result) {
   }
   state = result;
   if (state.state !== 'entry_ready') {
-    entryRefreshPending = false;
+    entryRefreshPending = '';
     entryRealtime?.follow('');
   }
 
@@ -1565,7 +1575,13 @@ async function refreshState() {
 
   setBusy(true);
 
-  message('globalMessage', '상태 확인 중');
+  if (tab === 'qr' && state?.state === 'entry_ready') {
+    manualAttendanceStatus = '입장 상태 확인 중';
+  } else if (tab === 'qr' && state?.state === 'exit_ready') {
+    manualAttendanceStatus = '퇴장 상태 확인 중';
+  }
+  message('globalMessage', manualAttendanceStatus ? '' : '상태 확인 중');
+  if (manualAttendanceStatus) renderCurrentBooth();
 
   try {
 
@@ -1573,6 +1589,7 @@ async function refreshState() {
       studentSession: session
     });
 
+    manualAttendanceStatus = '';
     message('globalMessage', '');
 
     if (exitQrView) exitQrView.error = '';
@@ -1591,6 +1608,7 @@ async function refreshState() {
 
   } finally {
 
+    manualAttendanceStatus = '';
     setBusy(false);
 
   }
@@ -1609,6 +1627,8 @@ function renderCurrentBooth() {
   const inside = Boolean(state.currentClubId);
   const clubId = state.currentClubId || lastExitedClubId;
   const clubName = clubId ? clubInfo(clubId).name : '';
+  const pendingLabel = manualAttendanceStatus ||
+    (state.state === 'entry_ready' && session && entryConfirmationSession === session ? '입장 처리 중' : '');
   let label = '입장 대기';
   let location = '';
 
@@ -1622,7 +1642,12 @@ function renderCurrentBooth() {
     label = '입장 보류';
   }
 
-  status.dataset.state = inside ? 'inside' : 'outside';
+  if (pendingLabel) {
+    label = pendingLabel;
+    location = '';
+  }
+
+  status.dataset.state = pendingLabel ? 'pending' : inside ? 'inside' : 'outside';
   if (title.textContent !== label) title.textContent = label;
   if (detail.textContent !== location) detail.textContent = location;
   status.hidden = false;
@@ -1704,13 +1729,17 @@ async function checkScanStatus() {
   const previousState = state;
   const currentSession = session;
   const confirmingEntry = entryRefreshPending;
-  entryRefreshPending = false;
+  entryRefreshPending = '';
+  if (confirmingEntry === 'live' && state.state === 'entry_ready') {
+    entryConfirmationSession = currentSession;
+    renderCurrentBooth();
+  }
   scanStatusChecks++;
   try {
     const result = await api('studentState', { studentSession: currentSession }, 12000, true);
     if (session !== currentSession || !canCheckScanStatus()) return;
     if (state !== previousState || busy) {
-      if (confirmingEntry && state.state === 'entry_ready') entryRefreshPending = true;
+      if (confirmingEntry && state.state === 'entry_ready') entryRefreshPending ||= confirmingEntry;
       return;
     }
     if (result.state === previousState.state && result.currentClubId === previousState.currentClubId) return;
@@ -1722,6 +1751,10 @@ async function checkScanStatus() {
       else if (confirmingEntry) entryRealtime?.fallback();
     }
   } finally {
+    if (entryConfirmationSession === currentSession) {
+      entryConfirmationSession = '';
+      if (tab === 'qr' && !$('attendanceStatus').hidden) renderCurrentBooth();
+    }
     scheduleScanStatusCheck();
   }
 }
