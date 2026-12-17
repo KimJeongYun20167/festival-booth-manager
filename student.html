@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>2026 대전노은고등학교 동아리 발표회</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="preconnect" href="https://script.google.com">
+<script id="qrLibrary" defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <link rel="stylesheet" href="assets/festival-typography.css?v=3">
 <style>
 :root {
@@ -61,6 +62,10 @@ button, input, textarea { font: inherit; }
 button {
   cursor: pointer;
   touch-action: manipulation;
+}
+
+button:enabled:active {
+  opacity: .72;
 }
 
 button:disabled {
@@ -895,7 +900,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.33';
+const APP_VERSION = '3.34';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -954,6 +959,7 @@ let reviewReturnTab = 'qr';
 
 let lastStateCheck = 0;
 let lastBoothCheck = 0;
+let qrLibraryPending = typeof QRCode === 'undefined';
 
 // ========================================
 // 서버 통신
@@ -1627,6 +1633,25 @@ async function refreshState() {
   }
 }
 
+async function refreshStateInBackground() {
+  if (!session || busy || pending.has('festivalScanStatusFrame')) return;
+  const currentSession = session;
+  const previousState = state;
+
+  try {
+    const result = await api('studentState', { studentSession: currentSession }, 12000, true);
+    if (session !== currentSession || state !== previousState || busy) return;
+    acceptState(result);
+    saveSession();
+  } catch (error) {
+    if (session === currentSession && state === previousState && !busy && isSessionError(error)) {
+      showExpiredLogin();
+    }
+  } finally {
+    scheduleScanStatusCheck();
+  }
+}
+
 // ========================================
 // 입장 QR 및 5분 퇴장 QR
 // ========================================
@@ -1921,7 +1946,10 @@ function renderQR() {
     stage.removeAttribute('data-ready');
     qr.replaceChildren();
     cover.hidden = false;
-    if (!locked && !coverText.textContent) {
+    if (qrText && qrLibraryPending) {
+      coverText.textContent = 'QR 준비 중';
+      spinner.hidden = false;
+    } else if (!locked && !coverText.textContent) {
       coverText.textContent = 'QR을 불러오지 못했습니다.';
       guide.textContent = '회전 화살표를 눌러 다시 확인해 주세요.';
     }
@@ -2194,9 +2222,21 @@ async function openReview(clubId) {
     item => item.clubId === clubId
   )) return;
 
+  selectedClub = clubId;
+  reviewReturnTab = tab === 'history' ? 'history' : 'qr';
+  $('backReviewBtn').setAttribute('aria-label',
+    reviewReturnTab === 'history' ? '방문 내역으로 돌아가기' : '입·퇴장 QR로 돌아가기');
+  editable = false;
+  rating = 0;
+  $('reviewText').value = '';
+  $('submitReviewBtn').hidden = true;
+  renderReviewBooth(clubId);
+  renderStars();
+  message('reviewMessage', '후기 확인 중');
+  message('globalMessage', '');
   setBusy(true);
-
-  message('globalMessage', '후기 확인 중');
+  $('backReviewBtn').disabled = false;
+  showTab('review');
 
   try {
 
@@ -2205,12 +2245,7 @@ async function openReview(clubId) {
       clubId
     });
 
-    selectedClub = clubId;
-
-    reviewReturnTab =
-      tab === 'history' ? 'history' : 'qr';
-    $('backReviewBtn').setAttribute('aria-label',
-      reviewReturnTab === 'history' ? '방문 내역으로 돌아가기' : '입·퇴장 QR로 돌아가기');
+    if (tab !== 'review') return;
 
     editable = result.editable === true;
 
@@ -2259,8 +2294,6 @@ async function openReview(clubId) {
 
     }
 
-    renderReviewBooth(clubId);
-
     $('submitReviewBtn').textContent =
       result.exists ? '수정하기' : '제출하기';
 
@@ -2275,13 +2308,9 @@ async function openReview(clubId) {
 
     renderStars();
 
-    showTab('review');
-
-    message('globalMessage', '');
-
   } catch (error) {
 
-    handleError(error);
+    if (tab === 'review') handleError(error, 'reviewMessage');
 
   } finally {
 
@@ -2394,7 +2423,7 @@ function showTab(next) {
   window.scrollTo(0, 0);
 }
 
-async function navigate(next) {
+function navigate(next) {
 
   if (busy) return;
 
@@ -2409,14 +2438,14 @@ async function navigate(next) {
     Date.now() - lastBoothCheck > 30000
   ) {
 
-    await refreshBooths();
+    void refreshBooths();
 
   } else if (
     ['qr', 'history'].includes(next) &&
     Date.now() - lastStateCheck > 10000
   ) {
 
-    await refreshState();
+    void refreshStateInBackground();
 
   }
 }
@@ -2577,7 +2606,7 @@ document.addEventListener('visibilitychange', () => {
     Date.now() - lastStateCheck > 10000
   ) {
 
-    void refreshState();
+    void refreshStateInBackground();
 
   }
 
@@ -2609,6 +2638,14 @@ window.addEventListener('pagehide', () => {
 // ========================================
 // 앱 시작
 // ========================================
+
+const qrLibrary = $('qrLibrary');
+const finishQrLibraryLoad = () => {
+  qrLibraryPending = false;
+  if (tab === 'qr') renderQR();
+};
+qrLibrary?.addEventListener('load', finishQrLibraryLoad, { once: true });
+qrLibrary?.addEventListener('error', finishQrLibraryLoad, { once: true });
 
 startApp();
 
