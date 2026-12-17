@@ -220,6 +220,7 @@ textarea {
 }
 
 .qrStage {
+  --qr-inset: 16px;
   position: relative;
   width: min(292px, 100%);
   aspect-ratio: 1;
@@ -232,7 +233,7 @@ textarea {
 
 #qr {
   position: absolute;
-  inset: 16px;
+  inset: var(--qr-inset);
   display: grid;
   place-items: center;
 }
@@ -256,9 +257,18 @@ textarea {
   word-break: keep-all;
 }
 
+.qrCover[data-locked]::before {
+  content: "";
+  position: absolute;
+  inset: var(--qr-inset);
+  box-sizing: border-box;
+  border: 2px dotted rgb(54 73 45 / 72%);
+  pointer-events: none;
+}
+
 .qrLockImage {
   display: block;
-  width: clamp(96px, 29vw, 112px);
+  width: clamp(106px, 32vw, 126px);
   height: auto;
 }
 
@@ -885,7 +895,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.32';
+const APP_VERSION = '3.33';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1856,6 +1866,7 @@ function renderQR() {
   coverText.textContent = '';
   spinner.hidden = true;
   lockImage.hidden = !locked;
+  cover.toggleAttribute('data-locked', locked);
   cover.hidden = true;
 
   // 상태별 안내 및 버튼
@@ -1917,10 +1928,9 @@ function renderQR() {
     return;
   }
 
-  const width = stage.clientWidth;
+  const size = qr.clientWidth;
   // QR 탭이 실제로 보이게 된 다음 렌더링한다.
-  if (!width) return;
-  const size = width - 32;
+  if (!size) return;
 
   if (
     !qr.firstChild ||
