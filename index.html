@@ -10,7 +10,7 @@
 
 <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
-<link rel="stylesheet" href="assets/festival-typography.css?v=3">
+<link rel="stylesheet" href="assets/festival-typography.css?v=4">
 <style>
 :root {
   color-scheme: light;
@@ -484,7 +484,7 @@ select:focus-visible {
     <h1>2026 대전노은고등학교 동아리 발표회</h1>
   </div>
 
-  <div class="loadingArea">
+  <div class="loadingArea" data-waiting>
     로그인 정보를 확인하는 중입니다.
   </div>
 
@@ -738,7 +738,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.22';
+const APP_VERSION = '2.23';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -844,6 +844,7 @@ function message(id, text, type = '') {
   element.textContent = text;
 
   element.hidden = !text;
+  element.toggleAttribute('data-waiting', type === 'waiting');
 
   element.className =
     'status' + (type ? ' ' + type : '');
@@ -855,7 +856,9 @@ function showResult(text, type = 'neutral') {
   const element = $('studentResult');
 
   const [title, ...details] = String(text || '').split('\n');
-  $('scanResultTitle').textContent = title;
+  const heading = $('scanResultTitle');
+  heading.textContent = title;
+  heading.toggleAttribute('data-waiting', type === 'pending');
   $('scanResultDetails').textContent = details.join('\n');
   element.className = 'result ' + type;
   element.hidden = false;
@@ -1065,7 +1068,7 @@ async function loadClubs() {
   if (initial) {
     $('club').disabled = true;
     $('loginBtn').disabled = true;
-    message('loginMessage', '동아리 목록을 불러오는 중입니다.');
+    message('loginMessage', '동아리 목록을 불러오는 중입니다.', 'waiting');
   }
   $('reloadClubsBtn').hidden = true;
 
@@ -1379,7 +1382,8 @@ async function login() {
 
   message(
     'loginMessage',
-    '로그인 확인 중'
+    '로그인 확인 중',
+    'waiting'
   );
 
   try {
@@ -1516,7 +1520,8 @@ async function continuePreviousLogin() {
 
   message(
     'resumeMessage',
-    '로그인 정보 확인 중'
+    '로그인 정보 확인 중',
+    'waiting'
   );
 
   try {
@@ -1602,7 +1607,8 @@ async function differentLogin() {
 
   message(
     'resumeMessage',
-    '이전 로그인 종료 중'
+    '이전 로그인 종료 중',
+    'waiting'
   );
 
   let warning = '';
@@ -1690,7 +1696,7 @@ function startCountTimer() {
 }
 
 
-async function refreshCount() {
+async function refreshCount(interactive = false) {
 
   if (
     !session ||
@@ -1717,7 +1723,9 @@ async function refreshCount() {
 
   $('refreshBtn').disabled = true;
 
-  $('countStatus').textContent = '';
+  const countStatus = $('countStatus');
+  countStatus.textContent = interactive ? '인원 확인 중' : '';
+  countStatus.toggleAttribute('data-waiting', interactive);
 
   const current = session;
   const scanAtRequest = attendanceSequence;
@@ -1758,6 +1766,8 @@ async function refreshCount() {
 
   } finally {
 
+    countStatus.removeAttribute('data-waiting');
+    if (countStatus.textContent === '인원 확인 중') countStatus.textContent = '';
     refreshing = false;
 
     updateControls();
@@ -2203,7 +2213,8 @@ async function startScanner(previousCamera = null) {
 
   message(
     'scanStatus',
-    previousCamera ? '카메라 전환 중' : '카메라 실행 중'
+    previousCamera ? '카메라 전환 중' : '카메라 실행 중',
+    'waiting'
   );
 
   try {
@@ -2451,7 +2462,7 @@ async function changeCamera() {
   updateControls();
 
   try {
-    message('scanStatus', '카메라 전환 중');
+    message('scanStatus', '카메라 전환 중', 'waiting');
     await stopScanner(true);
 
     if (session !== current || document.hidden) return;
@@ -2506,6 +2517,7 @@ async function pauseScanner() {
   modeTransition = true;
 
   updateControls();
+  message('scanStatus', '카메라 일시 정지 중', 'waiting');
 
   try {
 
@@ -2664,7 +2676,8 @@ async function reconcileVisibility() {
 
     message(
       'scanStatus',
-      '카메라 다시 실행 중'
+      '카메라 다시 실행 중',
+      'waiting'
     );
 
     await startScanner();
@@ -3182,7 +3195,7 @@ $('retryResumeBtn').addEventListener(
 
 $('refreshBtn').addEventListener(
   'click',
-  refreshCount
+  () => refreshCount(true)
 );
 
 
