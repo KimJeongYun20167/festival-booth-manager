@@ -1602,15 +1602,14 @@ function scheduleScanStatusCheck() {
   const canCheck = canCheckScanStatus();
   const watchEntry = canCheck && state.state === 'entry_ready';
   const live = entryRealtime?.follow(watchEntry ? session : '');
-  if (!canCheck || scanStatusTimer !== null || pending.has('festivalScanStatusFrame') ||
-      (live && !entryRefreshPending)) return;
+  if (!canCheck || scanStatusTimer !== null || pending.has('festivalScanStatusFrame')) return;
 
-  // 입장 신호가 도착하면 즉시 원본 상태를 확인한다. 기존 조회는 연결 실패와 퇴장에 사용한다.
+  // 입장 신호가 도착하면 즉시 원본을 확인한다. 긴 대기 중에는 놓친 신호에도 대비한다.
   const firstCheck = scanStatusChecks === 0;
-  const baseDelay = firstCheck ? 3500 : scanStatusChecks < 4 ? 12000 : 24000;
+  const baseDelay = live ? 90000 : firstCheck ? 3500 : scanStatusChecks < 4 ? 12000 : 24000;
   const delay = entryRefreshPending && !busy
     ? 0
-    : baseDelay + Math.random() * (firstCheck ? 2500 : 6000);
+    : baseDelay + Math.random() * (firstCheck && !live ? 2500 : 6000);
   scanStatusTimer = setTimeout(() => {
     scanStatusTimer = null;
     void checkScanStatus();
