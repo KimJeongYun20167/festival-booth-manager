@@ -72,7 +72,7 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onAvailab
   }
 
   function subscribe(owner) {
-    const current = { owner, ready: false, unsubscribe: null, timeout: null };
+    const current = { owner, ready: false, receivedServerSnapshot: false, unsubscribe: null, timeout: null };
     view = current;
     current.timeout = setTimeout(() => fail(current), 20000);
     void owner.connection.then(client => {
@@ -89,7 +89,10 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onAvailab
           current.ready = ready;
           onAvailability();
         }
-        if (!ready || !snapshot.exists()) return;
+        if (!ready) return;
+        const initial = !current.receivedServerSnapshot;
+        current.receivedServerSnapshot = true;
+        if (!snapshot.exists()) return;
         const data = snapshot.data();
         const at = data?.enteredAt?.toMillis?.();
         if (!Number.isFinite(at) || !/^club\d{2}$/.test(data.clubId || '')) return;
@@ -97,7 +100,7 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onAvailab
         const receipt = data.clubId + ':' + at;
         if (lastReceipt === receipt) return;
         lastReceipt = receipt;
-        onEntry();
+        onEntry({ initial });
       }, () => fail(current));
     }).catch(() => fail(current));
   }
