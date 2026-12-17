@@ -799,14 +799,16 @@ nav {
   title="서버 통신" hidden></iframe>
 <iframe name="festivalExitQrGatewayFrame" title="퇴장 QR 발급 통신" hidden></iframe>
 <iframe name="festivalScanStatusFrame" title="입·퇴장 상태 확인" hidden></iframe>
+<iframe name="festivalEntryAuthFrame" title="입장 알림 인증" hidden></iframe>
 <iframe name="festivalBoothGatewayFrame"
   title="부스 현황 통신" hidden></iframe>
 
 <script src="booth-catalog.js"></script>
+<script src="student-entry-realtime.js"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.20';
+const APP_VERSION = '3.21';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -836,6 +838,19 @@ let exitQrView = null;
 let exitQrTimer = null;
 let scanStatusTimer = null;
 let scanStatusChecks = 0;
+let entryRefreshPending = false;
+const entryRealtime = window.createFestivalEntryRealtime?.({
+  requestAuth: currentSession => api('studentEntryRealtime', { studentSession: currentSession }, 12000),
+  onEntry: () => {
+    entryRefreshPending = true;
+    stopScanStatusCheck();
+    scheduleScanStatusCheck();
+  },
+  onAvailability: () => {
+    stopScanStatusCheck();
+    scheduleScanStatusCheck();
+  }
+});
 const EXIT_QR_PATTERN = /^exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64}$/;
 
 let selectedClub = '';
@@ -856,7 +871,8 @@ function api(action, data = {}, timeoutMs = 30000, backgroundScanStatus = false)
   const target = backgroundScanStatus ? 'festivalScanStatusFrame'
     : action === 'boothSnapshot'
     ? 'festivalBoothGatewayFrame'
-    : action === 'studentExitQr' ? 'festivalExitQrGatewayFrame' : 'festivalStudentGatewayFrame';
+    : action === 'studentExitQr' ? 'festivalExitQrGatewayFrame'
+    : action === 'studentEntryRealtime' ? 'festivalEntryAuthFrame' : 'festivalStudentGatewayFrame';
 
   if (pending.has(target)) {
     return Promise.reject(
@@ -1012,6 +1028,10 @@ function setBusy(value) {
   });
 
   updateReviewControls();
+  if (!busy && entryRefreshPending) {
+    stopScanStatusCheck();
+    scheduleScanStatusCheck();
+  }
 }
 
 function showPage(id) {
@@ -1051,6 +1071,8 @@ function clearSession() {
   state = null;
   lastExitedClubId = '';
   scanStatusChecks = 0;
+  entryRefreshPending = false;
+  entryRealtime?.clear();
   closeExitQr();
   renderedQRToken = '';
   renderedQRSize = 0;
@@ -1135,6 +1157,10 @@ function acceptState(result) {
       : '';
   }
   state = result;
+  if (state.state !== 'entry_ready') {
+    entryRefreshPending = false;
+    entryRealtime?.follow('');
+  }
 
   if (result.studentId) {
     studentId = result.studentId;
@@ -1481,6 +1507,7 @@ async function refreshState() {
     $('qr').replaceChildren();
     $('qrAvailable').hidden = true;
     $('attendanceStatus').hidden = true;
+    entryRealtime?.follow('');
 
     handleError(error);
 
@@ -1572,16 +1599,22 @@ function canCheckScanStatus() {
 }
 
 function scheduleScanStatusCheck() {
-  if (!canCheckScanStatus() || scanStatusTimer !== null ||
-      pending.has('festivalScanStatusFrame')) return;
+  const canCheck = canCheckScanStatus();
+  const watchEntry = canCheck && state.state === 'entry_ready';
+  const live = entryRealtime?.follow(watchEntry ? session : '');
+  if (!canCheck || scanStatusTimer !== null || pending.has('festivalScanStatusFrame') ||
+      (live && !entryRefreshPending)) return;
 
-  // 학생마다 요청 시점을 분산하고 오래 열어 뒀을 때는 조회 빈도를 줄인다.
+  // 입장 신호가 도착하면 즉시 원본 상태를 확인한다. 기존 조회는 연결 실패와 퇴장에 사용한다.
   const firstCheck = scanStatusChecks === 0;
   const baseDelay = firstCheck ? 3500 : scanStatusChecks < 4 ? 12000 : 24000;
+  const delay = entryRefreshPending && !busy
+    ? 0
+    : baseDelay + Math.random() * (firstCheck ? 2500 : 6000);
   scanStatusTimer = setTimeout(() => {
     scanStatusTimer = null;
     void checkScanStatus();
-  }, baseDelay + Math.random() * (firstCheck ? 2500 : 6000));
+  }, delay);
 }
 
 async function checkScanStatus() {
@@ -1593,17 +1626,24 @@ async function checkScanStatus() {
 
   const previousState = state;
   const currentSession = session;
+  const confirmingEntry = entryRefreshPending;
+  entryRefreshPending = false;
   scanStatusChecks++;
   try {
     const result = await api('studentState', { studentSession: currentSession }, 12000, true);
-    if (session !== currentSession || state !== previousState ||
-        busy || !canCheckScanStatus()) return;
+    if (session !== currentSession || !canCheckScanStatus()) return;
+    if (state !== previousState || busy) {
+      if (confirmingEntry && state.state === 'entry_ready') entryRefreshPending = true;
+      return;
+    }
     if (result.state === previousState.state && result.currentClubId === previousState.currentClubId) return;
 
     acceptState(result);
   } catch (error) {
-    if (session === currentSession && state === previousState && !busy &&
-        canCheckScanStatus() && isSessionError(error)) showExpiredLogin();
+    if (session === currentSession && state === previousState && canCheckScanStatus()) {
+      if (!busy && isSessionError(error)) showExpiredLogin();
+      else if (confirmingEntry) entryRealtime?.fallback();
+    }
   } finally {
     scheduleScanStatusCheck();
   }
@@ -2168,6 +2208,7 @@ function showTab(next) {
   clearTimeout(exitQrTimer);
   stopScanStatusCheck();
   tab = next;
+  if (next !== 'qr') entryRealtime?.follow('');
 
   ['qr', 'booths', 'history', 'review']
     .forEach(name => {
@@ -2368,6 +2409,7 @@ document.addEventListener('visibilitychange', () => {
 
   clearTimeout(exitQrTimer);
   stopScanStatusCheck();
+  if (document.hidden) entryRealtime?.follow('');
   if (!document.hidden && tab === 'qr') {
     renderQR();
     refreshVisibleExitQr();
@@ -2402,6 +2444,7 @@ window.addEventListener('pageshow', event => {
 
 window.addEventListener('pagehide', () => {
 
+  entryRealtime?.clear();
   closeExitQr();
   if (tab === 'review') {
     saveDraft();
