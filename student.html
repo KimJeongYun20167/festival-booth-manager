@@ -894,11 +894,11 @@ nav {
   title="부스 현황 통신" hidden></iframe>
 
 <script src="booth-catalog.js?v=2"></script>
-<script src="student-entry-realtime.js?v=2"></script>
+<script src="student-entry-realtime.js?v=3"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.30';
+const APP_VERSION = '3.31';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -926,6 +926,9 @@ let renderedQRToken = '';
 let renderedQRSize = 0;
 let exitQrView = null;
 let exitQrTimer = null;
+let exitProgress = null;
+let exitProgressTimer = null;
+let exitRefreshPending = false;
 let scanStatusTimer = null;
 let scanStatusChecks = 0;
 let entryRefreshPending = '';
@@ -934,10 +937,12 @@ let manualAttendanceStatus = '';
 const entryRealtime = window.createFestivalEntryRealtime?.({
   requestAuth: currentSession => api('studentEntryRealtime', { studentSession: currentSession }, 12000),
   onEntry: ({ initial } = {}) => {
+    if (state?.state !== 'entry_ready') return;
     entryRefreshPending = initial ? 'initial' : 'live';
     stopScanStatusCheck();
     scheduleScanStatusCheck();
   },
+  onExitProgress: showExitProgress,
   onAvailability: () => {
     stopScanStatusCheck();
     scheduleScanStatusCheck();
@@ -1638,7 +1643,8 @@ function renderCurrentBooth() {
   const inside = Boolean(state.currentClubId);
   const clubId = state.currentClubId || lastExitedClubId;
   const clubName = clubId ? clubInfo(clubId).name : '';
-  const pendingLabel = manualAttendanceStatus ||
+  const processingExit = state.state === 'exit_ready' && exitProgress?.expiresAt > Date.now();
+  const pendingLabel = (processingExit ? '퇴장 처리 중' : manualAttendanceStatus) ||
     (state.state === 'entry_ready' && session && entryConfirmationSession === session ? '입장 처리 중' : '');
   let label = '입장 대기';
   let location = '';
@@ -1655,7 +1661,7 @@ function renderCurrentBooth() {
 
   if (pendingLabel) {
     label = pendingLabel;
-    location = '';
+    location = processingExit ? '잠시만 기다려 주세요.' : '';
   }
 
   status.dataset.state = pendingLabel ? 'pending' : inside ? 'inside' : 'outside';
@@ -1667,6 +1673,10 @@ function renderCurrentBooth() {
 function closeExitQr() {
   clearTimeout(exitQrTimer);
   exitQrTimer = null;
+  clearTimeout(exitProgressTimer);
+  exitProgressTimer = null;
+  exitProgress = null;
+  exitRefreshPending = false;
   stopScanStatusCheck();
   exitQrView = null;
 }
@@ -1675,6 +1685,29 @@ function canShowExitQr(view) {
   return Boolean(view && exitQrView === view && session === view.session &&
     state?.state === 'exit_ready' && state.currentClubId === view.clubId &&
     tab === 'qr' && !document.hidden && validExpiry(expiresAt));
+}
+
+function showExitProgress(signal) {
+  if (!canShowExitQr(exitQrView)) return;
+
+  // Only the QR for this visit can put this student's screen into the pending state.
+  const visitId = exitQrView.text.split('.')[1];
+  const until = signal?.expiresAt || 0;
+  const visible = signal?.visitId === visitId && until > Date.now();
+  const wasProcessing = Boolean(exitProgress);
+
+  clearTimeout(exitProgressTimer);
+  exitProgress = visible ? signal : null;
+  exitProgressTimer = visible
+    ? setTimeout(() => showExitProgress(null), Math.min(30000, until - Date.now()))
+    : null;
+
+  if (wasProcessing !== visible) renderCurrentBooth();
+  if (wasProcessing && !visible) {
+    exitRefreshPending = true;
+    stopScanStatusCheck();
+    scheduleScanStatusCheck();
+  }
 }
 
 function refreshVisibleExitQr() {
@@ -1715,13 +1748,14 @@ function canCheckScanStatus() {
 function scheduleScanStatusCheck() {
   const canCheck = canCheckScanStatus();
   const watchEntry = canCheck && state.state === 'entry_ready';
-  const live = entryRealtime?.follow(watchEntry ? session : '');
+  const listening = entryRealtime?.follow(canCheck ? session : '');
+  const live = watchEntry && listening;
   if (!canCheck || scanStatusTimer !== null || pending.has('festivalScanStatusFrame')) return;
 
   // 입장 신호가 도착하면 즉시 원본을 확인한다. 긴 대기 중에는 놓친 신호에도 대비한다.
   const firstCheck = scanStatusChecks === 0;
   const baseDelay = live ? 90000 : firstCheck ? 3500 : scanStatusChecks < 4 ? 12000 : 24000;
-  const delay = entryRefreshPending && !busy
+  const delay = (entryRefreshPending || exitRefreshPending) && !busy
     ? 0
     : baseDelay + Math.random() * (firstCheck && !live ? 2500 : 6000);
   scanStatusTimer = setTimeout(() => {
@@ -1740,6 +1774,7 @@ async function checkScanStatus() {
   const previousState = state;
   const currentSession = session;
   const confirmingEntry = entryRefreshPending;
+  exitRefreshPending = false;
   entryRefreshPending = '';
   if (confirmingEntry === 'live' && state.state === 'entry_ready') {
     entryConfirmationSession = currentSession;
