@@ -609,8 +609,8 @@ nav {
       <p class="muted">저장된 학번</p>
       <p class="resumeStudent" id="resumeStudentId"></p>
     </div>
-    <button id="continueLoginBtn" class="primary" type="button">학생 화면으로 이동</button>
-    <button id="differentLoginBtn" class="secondary" type="button">다른 학생으로 로그인</button>
+    <button id="continueLoginBtn" class="primary" type="button">이 학번으로 계속</button>
+    <button id="differentLoginBtn" class="secondary" type="button">다른 학번 입력</button>
     <p id="resumeMessage" class="status" aria-live="polite"></p>
   </section>
 
@@ -820,7 +820,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.22';
+const APP_VERSION = '3.23';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1755,7 +1755,7 @@ function renderQR() {
 
       if (validExitQr) {
         qrText = exitQrView.text;
-        guide.textContent = '퇴장 또는 다른 부스로 이동할 때 보여주세요.';
+        guide.textContent = '퇴장할 때 관리자에게 보여주세요.';
       } else {
         coverText.textContent = exitQrView?.error ? '퇴장 QR을 표시하지 못했습니다.' : '퇴장 QR 발급 중';
         if (exitQrView?.error) {

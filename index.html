@@ -349,17 +349,20 @@ select:focus-visible {
 
 .cameraSwitchButton {
   position: absolute;
+  top: 8px;
   right: 8px;
-  bottom: 8px;
   z-index: 2;
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 1px solid rgb(255 255 255 / 65%);
-  border-radius: 4px;
-  background: #30201F;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(48 32 31 / 78%);
   color: white;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 22px;
+  line-height: 1;
 }
 
 .cameraSwitchButton:focus-visible {
@@ -663,9 +666,8 @@ select:focus-visible {
 
       <div class="cameraViewport">
         <div id="reader"></div>
-        <button id="switchCameraBtn" class="cameraSwitchButton" type="button" hidden>
-          카메라 전환
-        </button>
+        <button id="switchCameraBtn" class="cameraSwitchButton" type="button"
+          aria-label="카메라 전환" hidden><span aria-hidden="true">🔄</span></button>
       </div>
 
     </div>
@@ -716,7 +718,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.15';
+const APP_VERSION = '2.16';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1706,8 +1708,7 @@ async function refreshCount() {
 
   $('refreshBtn').disabled = true;
 
-  $('countStatus').textContent =
-    '인원 확인 중';
+  $('countStatus').textContent = '';
 
   const current = session;
   const scanAtRequest = attendanceSequence;
@@ -1727,7 +1728,6 @@ async function refreshCount() {
     }
 
     $('currentCount').textContent = result.currentCount;
-    $('countStatus').textContent = '인원 갱신 완료';
 
   } catch (error) {
 
@@ -2843,8 +2843,7 @@ async function scanSuccess(value) {
       $('currentCount').textContent =
         result.currentCount;
 
-      $('countStatus').textContent =
-        '인원 갱신 완료';
+      $('countStatus').textContent = '';
     }
 
     const otherId =
