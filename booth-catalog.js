@@ -45,6 +45,7 @@
 
   window.festivalBoothCapacity = 14;
   window.festivalBoothInfo = id => byId.get(id);
+  window.festivalBooths = () => Array.from(byId.values());
   window.festivalBoothExcluded = booth => excluded.has(normalize(booth?.name));
 
   window.festivalBoothDetails = function (booth) {
