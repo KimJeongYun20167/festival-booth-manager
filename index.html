@@ -448,15 +448,31 @@ select:focus-visible {
 
 /* 스캔 결과 */
 
-.result {
-  padding: 12px 0 0;
+.scanFeedback:has(+ .scanPreview:not([hidden])) {
+  min-height: 78px;
   margin-top: 12px;
-  border-top: 1px solid var(--line);
-  font-size: 17.25px;
-  font-weight: 650;
-  line-height: 1.6;
-  white-space: pre-line;
+}
+
+.result {
+  padding: 8px 0 8px 14px;
+  border-inline-start: 3px solid currentColor;
   overflow-wrap: anywhere;
+}
+
+.resultTitle {
+  font-size: clamp(22px, 6vw, 29px);
+  line-height: 1.2;
+}
+
+.resultDetails {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 17.25px;
+  white-space: pre-line;
+}
+
+.resultDetails:empty {
+  display: none;
 }
 
 .result.success {
@@ -677,6 +693,15 @@ select:focus-visible {
 
     </div>
 
+    <div class="scanFeedback" role="status" aria-atomic="true">
+      <div id="studentResult" class="result" hidden>
+        <h2 id="scanResultTitle" class="resultTitle"></h2>
+        <p id="scanResultDetails" class="resultDetails"></p>
+      </div>
+
+      <p id="scanStatus" class="status" hidden></p>
+    </div>
+
     <div
       id="scanPreview"
       class="scanPreview"
@@ -783,20 +808,6 @@ select:focus-visible {
 
     </div>
 
-    <p
-      id="scanStatus"
-      class="status"
-      aria-live="polite"
-      hidden>
-    </p>
-
-    <div
-      id="studentResult"
-      class="result"
-      aria-live="polite"
-      hidden>
-    </div>
-
     <div class="cameraActions">
 
       <button
@@ -847,7 +858,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.13';
+const APP_VERSION = '2.14';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -963,15 +974,11 @@ function showResult(text, type = 'neutral') {
 
   const element = $('studentResult');
 
-  const prefix =
-    type === 'success' ? '✓ ' :
-    type === 'error' ? '! ' : '';
-
-  element.hidden = false;
-
-  element.textContent = prefix + text;
-
+  const [title, ...details] = String(text || '').split('\n');
+  $('scanResultTitle').textContent = title;
+  $('scanResultDetails').textContent = details.join('\n');
   element.className = 'result ' + type;
+  element.hidden = false;
 }
 
 
@@ -3058,18 +3065,22 @@ async function scanSuccess(value) {
       ? '\n' + studentLabel
       : '';
 
+    const count = result.currentCount;
+    const successDetails = studentSuffix +
+      (Number.isSafeInteger(count) && count >= 0 ? '\n현재 부스 인원 ' + count + '명' : '');
+
     switch (result.action) {
 
       case 'exit_qr_required':
 
-        showResult(result.message, 'error');
+        showResult('퇴장 미처리\n' + (result.message || '학생의 퇴장 QR을 보여주세요.'), 'error');
         break;
 
       case 'entered':
 
         showResult(
           '입장 완료' +
-          studentSuffix,
+          successDetails,
           'success'
         );
 
@@ -3080,7 +3091,7 @@ async function scanSuccess(value) {
 
         showResult(
           '퇴장 완료' +
-          studentSuffix,
+          successDetails,
           'success'
         );
 
@@ -3090,8 +3101,8 @@ async function scanSuccess(value) {
       case 'transferred':
 
         showResult(
-          '입장 완료' +
-          studentSuffix +
+          '이동 입장 완료' +
+          successDetails +
           (
             otherName
               ? '\n이전 부스: ' + otherName

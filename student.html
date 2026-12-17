@@ -232,9 +232,33 @@ textarea {
   font-size: 17.25px;
 }
 
+.attendanceStatus {
+  padding: 10px 0 10px 14px;
+  border-inline-start: 3px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.attendanceStatus[data-state="inside"] {
+  border-color: var(--green);
+}
+
+.attendanceStatusTitle {
+  font-size: clamp(22px, 6vw, 29px);
+  line-height: 1.2;
+}
+
+.attendanceStatus[data-state="inside"] .attendanceStatusTitle {
+  color: var(--green);
+}
+
 #qrStatus {
   font-size: 17.25px;
   font-weight: 650;
+}
+
+#qrStatus:empty,
+#currentBooth:empty {
+  display: none;
 }
 
 #qrGuide {
@@ -591,6 +615,10 @@ nav {
       </svg>
     </button>
         </div>
+      </div>
+
+      <div id="attendanceStatus" class="attendanceStatus" role="status" aria-atomic="true" hidden>
+        <h2 id="attendanceStatusTitle" class="attendanceStatusTitle"></h2>
         <p id="currentBooth" class="muted"></p>
       </div>
 
@@ -758,7 +786,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.18';
+const APP_VERSION = '3.19';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -776,6 +804,7 @@ let resumeSession = null;
 let studentId = '';
 let expiresAt = 0;
 let state = null;
+let lastExitedClubId = '';
 let busy = false;
 let tab = 'qr';
 
@@ -1000,6 +1029,7 @@ function clearSession() {
   studentId = '';
   expiresAt = 0;
   state = null;
+  lastExitedClubId = '';
   scanStatusChecks = 0;
   closeExitQr();
   renderedQRToken = '';
@@ -1019,6 +1049,8 @@ function clearSession() {
   $('resumeExpiry').textContent = '';
   $('historyList').replaceChildren();
   $('reviewText').value = '';
+  $('attendanceStatus').hidden = true;
+  $('attendanceStatusTitle').textContent = '';
   $('currentBooth').textContent = '';
   $('globalMessage').textContent = '';
 }
@@ -1074,6 +1106,14 @@ function acceptState(result) {
   }
   if (result.state !== 'exit_ready' || result.currentClubId !== state?.currentClubId) {
     closeExitQr();
+  }
+  if (result.currentClubId) {
+    lastExitedClubId = '';
+  } else if (state?.currentClubId) {
+    const previousClubId = state.currentClubId;
+    lastExitedClubId = result.history.some(item => item.clubId === previousClubId)
+      ? previousClubId
+      : '';
   }
   state = result;
 
@@ -1429,6 +1469,7 @@ async function refreshState() {
     closeExitQr();
     $('qr').replaceChildren();
     $('qrAvailable').hidden = true;
+    $('attendanceStatus').hidden = true;
 
     handleError(error);
 
@@ -1446,13 +1487,29 @@ async function refreshState() {
 function renderCurrentBooth() {
   if (!state) return;
 
-  const club = clubInfo(state.currentClubId);
+  const status = $('attendanceStatus');
+  const title = $('attendanceStatusTitle');
+  const detail = $('currentBooth');
+  const inside = Boolean(state.currentClubId);
+  const clubId = state.currentClubId || lastExitedClubId;
+  const clubName = clubId ? clubInfo(clubId).name : '';
+  let label = '입장 대기';
+  let location = '';
 
-  $('currentBooth').textContent =
-    state.currentClubId
-      ? club.name +
-        (club.boothName ? ' · ' + club.boothName : '')
-      : '';
+  if (inside) {
+    label = '입장 완료';
+    location = clubName + ' · 체험 중';
+  } else if (lastExitedClubId) {
+    label = '퇴장 완료';
+    location = clubName;
+  } else if (state.state === 'pending_reviews') {
+    label = '입장 보류';
+  }
+
+  status.dataset.state = inside ? 'inside' : 'outside';
+  if (title.textContent !== label) title.textContent = label;
+  if (detail.textContent !== location) detail.textContent = location;
+  status.hidden = false;
 }
 
 function closeExitQr() {
@@ -1508,11 +1565,12 @@ function scheduleScanStatusCheck() {
       pending.has('festivalScanStatusFrame')) return;
 
   // 학생마다 요청 시점을 분산하고 오래 열어 뒀을 때는 조회 빈도를 줄인다.
-  const baseDelay = scanStatusChecks === 0 ? 6000 : scanStatusChecks < 4 ? 12000 : 24000;
+  const firstCheck = scanStatusChecks === 0;
+  const baseDelay = firstCheck ? 3500 : scanStatusChecks < 4 ? 12000 : 24000;
   scanStatusTimer = setTimeout(() => {
     scanStatusTimer = null;
     void checkScanStatus();
-  }, baseDelay + Math.random() * 6000);
+  }, baseDelay + Math.random() * (firstCheck ? 2500 : 6000));
 }
 
 async function checkScanStatus() {
@@ -1532,11 +1590,6 @@ async function checkScanStatus() {
     if (result.state === previousState.state && result.currentClubId === previousState.currentClubId) return;
 
     acceptState(result);
-    if (previousState.state === 'entry_ready' && result.currentClubId) {
-      message('globalMessage', '입장 완료');
-    } else if (previousState.state === 'exit_ready' && !result.currentClubId) {
-      message('globalMessage', '퇴장 완료');
-    }
   } catch (error) {
     if (session === currentSession && state === previousState && !busy &&
         canCheckScanStatus() && isSessionError(error)) showExpiredLogin();
@@ -1623,7 +1676,6 @@ function renderQR() {
 
     case 'review_required':
 
-      status.textContent = '체험 중';
       cover.textContent = '후기 작성 후 퇴장 QR이 표시됩니다.';
 
       reviewBtn.textContent = '후기 작성하기';
