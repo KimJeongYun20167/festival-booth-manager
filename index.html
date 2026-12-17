@@ -438,6 +438,11 @@ select:focus-visible {
   display: none;
 }
 
+.result.pending {
+  background: #FFF0CD;
+  color: #563910;
+}
+
 .result.success {
   color: var(--enter);
 }
@@ -718,7 +723,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.16';
+const APP_VERSION = '2.17';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -2806,14 +2811,8 @@ async function scanSuccess(value) {
 
   let expireAfterScan = false;
 
-  $('studentResult').hidden = true;
-
-  message(
-    'scanStatus',
-    'QR 인식 완료 · ' +
-    requestedModeName +
-    ' 처리 중'
-  );
+  message('scanStatus', '');
+  showResult(requestedModeName + ' 처리 중\n잠시만 기다려 주세요.', 'pending');
 
   try {
 
