@@ -49,7 +49,8 @@ main {
 h1, h2, h3, p { margin: 0; }
 
 h1 {
-  font-size: 29.9px;
+  --heading-size: 29.9px;
+  font-size: var(--heading-size);
   letter-spacing: -.7px;
   line-height: 1.4;
 }
@@ -122,6 +123,7 @@ textarea:focus-visible {
 }
 
 .heading { margin: 28px 0 22px; }
+.heading h1 { font-size: calc(var(--heading-size) * 1.2); }
 
 .muted {
   color: var(--muted);
@@ -265,7 +267,7 @@ textarea {
 .qrCover[data-locked]::before {
   content: "";
   position: absolute;
-  inset: var(--qr-inset);
+  inset: calc(var(--qr-inset) * 1.2 - 10%);
   box-sizing: border-box;
   border: 2px dotted rgb(54 73 45 / 72%);
   pointer-events: none;
@@ -297,12 +299,14 @@ textarea {
 #qrCoverText:empty { display: none; }
 
 #writeReviewBtn {
-  width: auto;
-  margin: 0;
-  padding-inline: 14px;
-  border-color: var(--green);
-  background: var(--green);
-  color: white;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .attendanceStatus {
@@ -735,7 +739,7 @@ nav {
               width="240" height="300" alt="" loading="lazy" decoding="async" hidden>
             <span id="qrSpinner" class="qrSpinner" aria-hidden="true" hidden></span>
             <p id="qrCoverText" role="status"></p>
-            <button id="writeReviewBtn" class="primary" type="button" hidden>
+            <button id="writeReviewBtn" type="button" hidden>
               후기 작성하기
             </button>
           </div>
@@ -900,7 +904,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.34';
+const APP_VERSION = '3.35';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
