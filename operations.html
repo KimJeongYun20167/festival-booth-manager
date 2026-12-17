@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>총괄 관리자 · 2026 동아리 발표회</title>
-<link rel="stylesheet" href="assets/festival-typography.css?v=3">
+<link rel="stylesheet" href="assets/festival-typography.css?v=4">
 <style>
   :root {
     color-scheme: light;
@@ -395,10 +395,11 @@ let resetTicket = '';
 let resetJob = null;
 let resetBusy = false;
 
-function status(id, text, error = false) {
+function status(id, text, error = false, waiting = false) {
   const node = $(id);
   node.textContent = text;
   node.classList.toggle('error', error);
+  node.toggleAttribute('data-waiting', waiting);
 }
 
 function updateControls() {
@@ -560,7 +561,7 @@ async function login() {
   }
 
   input.value = '';
-  status('loginStatus', '로그인 확인 중');
+  status('loginStatus', '로그인 확인 중', false, true);
   try {
     const result = await gateway('operationsLogin', { code });
     if (!/^[a-f0-9]{64}$/i.test(result?.session || '') ||
@@ -584,6 +585,7 @@ async function logout() {
   if (!session) return;
   const previous = session;
   resetSession('로그아웃 중');
+  status('loginStatus', '로그아웃 중', false, true);
   try {
     await gateway('operationsLogout', { operationsSession: previous });
     status('loginStatus', '로그아웃되었습니다.');
@@ -631,7 +633,7 @@ async function previewReset() {
   if (!session || pending || resetBusy) return;
   const currentSession = session;
   clearResetPreview();
-  status('resetPreviewStatus', '부스와 교사용 기록을 확인 중입니다.');
+  status('resetPreviewStatus', '부스와 교사용 기록을 확인 중입니다.', false, true);
   try {
     const data = await gateway('operationsResetPreview', { operationsSession: currentSession });
     if (session !== currentSession) return;
@@ -703,7 +705,7 @@ async function executeReset() {
   $('resetCode').value = '';
   resetBusy = true;
   updateControls();
-  status('resetApplyStatus', '초기화 권한과 확인 정보를 검증 중입니다.');
+  status('resetApplyStatus', '초기화 권한과 확인 정보를 검증 중입니다.', false, true);
   try {
     if (!job) {
       job = await gateway('operationsResetStart', { operationsSession: currentSession, resetCode, phrase, previewTicket: resetTicket });
@@ -714,7 +716,7 @@ async function executeReset() {
     }
 
     while (job.phase !== 'completed') {
-      status('resetApplyStatus', resetPhaseLabels[job.phase] + ' · 처리한 Firestore 문서 ' + number.format(job.processed) + '건');
+      status('resetApplyStatus', resetPhaseLabels[job.phase] + ' · 처리한 Firestore 문서 ' + number.format(job.processed) + '건', false, true);
       const next = await gateway('operationsResetAdvance', { operationsSession: currentSession, resetCode, jobId: job.id });
       if (!validResetJob(next) || next.id !== job.id) throw new Error('초기화 진행 정보를 확인할 수 없습니다.');
       if (session !== currentSession) return;
@@ -744,7 +746,7 @@ async function refresh() {
   checkExpiry();
   if (!session || pending) return;
   const currentSession = session;
-  status('dashboardStatus', '운영 현황을 불러오는 중입니다.');
+  status('dashboardStatus', '운영 현황을 불러오는 중입니다.', false, true);
   try {
     const data = await gateway('operationsSnapshot', { operationsSession: currentSession });
     if (session !== currentSession) return;
@@ -911,7 +913,7 @@ async function searchStudent() {
   }
 
   const currentSession = session;
-  status('searchStatus', '학생 기록을 조회 중입니다.');
+  status('searchStatus', '학생 기록을 조회 중입니다.', false, true);
   try {
     const student = await gateway('operationsStudent', { operationsSession: currentSession, studentId });
     if (session !== currentSession || input.value.trim() !== studentId) return;
