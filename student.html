@@ -600,7 +600,6 @@ nav {
     <div class="resumeDetails">
       <p class="muted">저장된 학번</p>
       <p class="resumeStudent" id="resumeStudentId"></p>
-      <p class="small" id="resumeExpiry"></p>
     </div>
     <button id="continueLoginBtn" class="primary" type="button">학생 화면으로 이동</button>
     <button id="differentLoginBtn" class="secondary" type="button">다른 학생으로 로그인</button>
@@ -807,7 +806,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.19';
+const APP_VERSION = '3.20';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1067,7 +1066,6 @@ function clearSession() {
   $('qrAvailable').hidden = true;
   $('studentLabel').textContent = '';
   $('resumeStudentId').textContent = '';
-  $('resumeExpiry').textContent = '';
   $('historyList').replaceChildren();
   $('reviewText').value = '';
   $('attendanceStatus').hidden = true;
@@ -1410,14 +1408,6 @@ function initialize() {
 
   resumeSession = saved;
   $('resumeStudentId').textContent = saved.studentId[0] + '**' + saved.studentId.slice(-2);
-  $('resumeExpiry').textContent = '로그인 만료: ' +
-    new Date(saved.expiresAt).toLocaleString('ko-KR', {
-      month: 'long',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: 'Asia/Seoul'
-    });
   message('resumeMessage', '');
   showPage('resumePage');
 }

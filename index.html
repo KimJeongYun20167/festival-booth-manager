@@ -19,7 +19,6 @@
   --muted: #51413E;
   --accent: #783039;
   --field-line: #AD7A75;
-  --tint: #F1DCDA;
   --line: #DBC1BE;
   --enter: #38523B;
   --exit: #9B232C;
@@ -315,102 +314,70 @@ select:focus-visible {
 }
 
 .modeButton {
-  min-height: 56px;
-  padding: 8px 0;
-  border: 0;
-  border-bottom: 3px solid var(--line);
-  background: transparent;
-  color: var(--text);
-  font-size: 18.4px;
-  font-weight: 600;
-}
-
-.enterButton[aria-pressed="true"] {
-  border-bottom-color: var(--enter);
-  color: var(--enter);
+  min-height: 58px;
+  padding: 10px 8px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: var(--mode-color);
+  color: white;
+  font-size: 19px;
   font-weight: 750;
 }
 
-.exitButton[aria-pressed="true"] {
-  border-bottom-color: var(--exit);
-  color: var(--exit);
-  font-weight: 750;
+.enterButton { --mode-color: var(--enter); }
+.exitButton { --mode-color: var(--exit); }
+
+.modeButton[aria-pressed="true"] {
+  border-color: white;
+  outline: 2px solid var(--mode-color);
+  outline-offset: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-/* 카메라 선택 */
+.modeButton:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
 
 .scanPreview {
   margin-top: 12px;
 }
 
-.cameraOptions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 0;
-  margin: 0 0 8px;
-  border: none;
-}
-
-.cameraOptions label {
+.cameraViewport {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 68px;
-  min-height: 60px;
-  color: var(--muted);
-  font-size: 16.1px;
-  cursor: pointer;
 }
 
-.cameraOptions input {
+.cameraViewport:has(.cameraSwitchButton:not([hidden])) {
+  min-height: 72px;
+  border-radius: 6px;
+  background: #2D2324;
+}
+
+.cameraSwitchButton {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 4px;
+  background: #30201F;
+  color: white;
+  font-size: 16px;
+  font-weight: 650;
 }
 
-.cameraIcon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--tint);
-  border-radius: 50%;
-  background: var(--background);
-  color: var(--muted);
-}
-
-.cameraOptions input:checked + .cameraIcon {
-  background: var(--tint);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.cameraOptions input:checked ~ .cameraLabel {
-  color: var(--text);
-  font-weight: 700;
-}
-
-.cameraOptions input:focus-visible + .cameraIcon {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.cameraOptions input:disabled ~ span {
-  opacity: .5;
+.cameraSwitchButton:focus-visible {
+  outline-color: white;
+  outline-offset: -3px;
 }
 
 /* QR 카메라 영역 */
 
 #reader {
+  isolation: isolate;
   width: 100%;
   margin: 0;
   overflow: hidden;
@@ -484,12 +451,6 @@ select:focus-visible {
 }
 
 .result.neutral {
-  color: var(--accent);
-}
-
-.footer {
-  padding-top: 16px;
-  font-size: 16.1px;
   color: var(--accent);
 }
 
@@ -707,104 +668,12 @@ select:focus-visible {
       class="scanPreview"
       hidden>
 
-      <fieldset
-        id="cameraOptions"
-        class="cameraOptions"
-        aria-label="카메라 선택">
-
-        <!-- 후면 카메라 -->
-
-        <label>
-
-          <input
-            type="radio"
-            name="camera"
-            value="environment"
-            id="rearCamera"
-            checked>
-
-          <span class="cameraIcon">
-
-            <svg
-              width="23"
-              height="23"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true">
-
-              <path d="M4 7h4l2-3h4l2 3h4
-                a2 2 0 0 1 2 2v9
-                a2 2 0 0 1-2 2H4
-                a2 2 0 0 1-2-2V9
-                a2 2 0 0 1 2-2Z"/>
-
-              <circle cx="12" cy="13" r="3"/>
-
-            </svg>
-
-          </span>
-
-          <span class="cameraLabel">
-            후면 카메라
-          </span>
-
-        </label>
-
-
-        <!-- 전면 카메라 -->
-
-        <label>
-
-          <input
-            type="radio"
-            name="camera"
-            value="user"
-            id="frontCamera">
-
-          <span class="cameraIcon">
-
-            <svg
-              width="23"
-              height="23"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true">
-
-              <rect
-                x="5"
-                y="3"
-                width="14"
-                height="18"
-                rx="2"/>
-
-              <circle
-                cx="12"
-                cy="7"
-                r="1"/>
-
-              <path d="M9 17h6"/>
-
-            </svg>
-
-          </span>
-
-          <span class="cameraLabel">
-            전면 카메라
-          </span>
-
-        </label>
-
-      </fieldset>
-
-      <div id="reader"></div>
+      <div class="cameraViewport">
+        <div id="reader"></div>
+        <button id="switchCameraBtn" class="cameraSwitchButton" type="button" hidden>
+          카메라 전환
+        </button>
+      </div>
 
     </div>
 
@@ -827,10 +696,6 @@ select:focus-visible {
     </div>
 
   </section>
-
-  <footer class="footer">
-    <p id="sessionInfo"></p>
-  </footer>
 
 </section>
 
@@ -858,7 +723,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.14';
+const APP_VERSION = '2.15';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1004,21 +869,6 @@ function modeName() {
   return mode === 'enter'
     ? '입장'
     : '퇴장';
-}
-
-
-function formatExpiry(value) {
-
-  return new Date(value).toLocaleString(
-    'ko-KR',
-    {
-      month: 'long',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: 'Asia/Seoul'
-    }
-  );
 }
 
 
@@ -1402,14 +1252,6 @@ function isSessionError(error) {
 }
 
 
-function updateSessionInfo() {
-
-  $('sessionInfo').textContent = expiresAt
-    ? '로그인 만료: ' + formatExpiry(expiresAt)
-    : '';
-}
-
-
 // ========================================
 // 7. 카메라 설정 저장
 // ========================================
@@ -1432,7 +1274,6 @@ function restoreCameraPreference() {
     cameraFacing = 'environment';
   }
 
-  updateCameraRadios();
 }
 
 
@@ -1446,16 +1287,6 @@ function saveCameraPreference() {
     );
 
   } catch (_) {}
-}
-
-
-function updateCameraRadios() {
-
-  $('rearCamera').checked =
-    cameraFacing === 'environment';
-
-  $('frontCamera').checked =
-    cameraFacing === 'user';
 }
 
 
@@ -1491,8 +1322,6 @@ function showManager(data) {
   restoreCameraPreference();
 
   resetScanUI();
-
-  updateSessionInfo();
 
   showPage('managerPage');
 
@@ -1993,8 +1822,11 @@ function updateControls() {
   $('enterModeBtn').disabled = locked;
   $('exitModeBtn').disabled = locked;
 
-  $('rearCamera').disabled = locked;
-  $('frontCamera').disabled = locked;
+  const switchButton = $('switchCameraBtn');
+  switchButton.hidden = !mode || manuallyPaused;
+  switchButton.disabled = locked || switchButton.hidden;
+  switchButton.setAttribute('aria-label',
+    cameraFacing === 'environment' ? '전면 카메라로 전환' : '후면 카메라로 전환');
 
   $('retryCameraBtn').disabled = locked;
   $('stopBtn').disabled = locked;
@@ -2578,67 +2410,47 @@ async function selectMode(next) {
 // 20. 전면 및 후면 카메라 전환
 // ========================================
 
-async function changeCamera(nextFacing) {
-
-  if (
-    nextFacing !== 'environment' &&
-    nextFacing !== 'user'
-  ) {
+async function changeCamera() {
+  if (!mode || !session || manuallyPaused || document.hidden ||
+      busy || starting || stopping || modeTransition || loggingOut) {
     return;
   }
 
-  if (
-    busy ||
-    starting ||
-    stopping ||
-    modeTransition ||
-    loggingOut
-  ) {
-
-    updateCameraRadios();
-
+  if (!sessionIsValid()) {
+    await endSession('로그인 유지 시간이 만료되었습니다.');
     return;
   }
 
-  if (nextFacing === cameraFacing) {
-    return;
-  }
-
-  cameraFacing = nextFacing;
-
-  saveCameraPreference();
-
-  updateCameraRadios();
-
-  if (
-    !mode ||
-    !session ||
-    manuallyPaused
-  ) {
-    return;
-  }
-
+  const previous = cameraFacing;
+  const current = session;
+  const wasScanning = Boolean(scanner?.isScanning);
   modeTransition = true;
-
   updateControls();
 
   try {
-
-    message(
-      'scanStatus',
-      '카메라 전환 중'
-    );
-
+    message('scanStatus', '카메라 전환 중');
     await stopScanner(true);
 
+    if (session !== current || document.hidden) return;
+
+    cameraFacing = previous === 'environment' ? 'user' : 'environment';
     await startScanner();
 
+    if (scanner?.isScanning) {
+      saveCameraPreference();
+      return;
+    }
+
+    cameraFacing = previous;
+    if (wasScanning && session === current && !document.hidden) {
+      await startScanner();
+      if (scanner?.isScanning) {
+        message('scanStatus', '카메라를 바꿀 수 없어 기존 카메라로 돌아갔습니다.');
+      }
+    }
   } finally {
-
     modeTransition = false;
-
     updateControls();
-
     void reconcileVisibility();
   }
 }
@@ -3387,28 +3199,7 @@ $('exitModeBtn').addEventListener(
 );
 
 
-$('rearCamera').addEventListener(
-  'change',
-  () => {
-
-    if ($('rearCamera').checked) {
-
-      void changeCamera('environment');
-    }
-  }
-);
-
-
-$('frontCamera').addEventListener(
-  'change',
-  () => {
-
-    if ($('frontCamera').checked) {
-
-      void changeCamera('user');
-    }
-  }
-);
+$('switchCameraBtn').addEventListener('click', changeCamera);
 
 
 $('retryCameraBtn').addEventListener(
