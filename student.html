@@ -308,6 +308,26 @@ textarea {
   margin: 18px 0 22px;
 }
 
+.reviewTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reviewBackButton {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-size: 28px;
+  line-height: 1;
+}
+
 .reviewHeading h1 {
   font-size: 31.05px;
   font-weight: 700;
@@ -724,12 +744,12 @@ nav {
 
     <section id="reviewPage" hidden>
 
-      <button id="backReviewBtn" class="textButton">
-        ‹ 돌아가기
-      </button>
-
       <div class="reviewHeading">
-        <h1>부스 후기</h1>
+        <div class="reviewTitleRow">
+          <button id="backReviewBtn" class="reviewBackButton" type="button"
+            aria-label="이전 화면으로 돌아가기"><span aria-hidden="true">←</span></button>
+          <h1>부스 후기</h1>
+        </div>
         <h3 id="reviewClubName" class="reviewClub"></h3>
         <p id="reviewBoothName" class="reviewBooth"></p>
       </div>
@@ -820,7 +840,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.23';
+const APP_VERSION = '3.24';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -2069,6 +2089,8 @@ async function openReview(clubId) {
 
     reviewReturnTab =
       tab === 'history' ? 'history' : 'qr';
+    $('backReviewBtn').setAttribute('aria-label',
+      reviewReturnTab === 'history' ? '방문 내역으로 돌아가기' : '입·퇴장 QR로 돌아가기');
 
     editable = result.editable === true;
 
