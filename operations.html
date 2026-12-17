@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>총괄 관리자 · 2026 동아리 발표회</title>
-<link rel="stylesheet" href="assets/festival-typography.css">
+<link rel="stylesheet" href="assets/festival-typography.css?v=2">
 <style>
   :root {
     color-scheme: light;
@@ -215,7 +215,13 @@
   <div class="sessionActions">
     <span class="updated" id="checkedAt"></span>
     <div class="filters">
-      <button class="secondary" id="refreshButton" type="button">운영 현황 새로고침</button>
+      <button id="refreshButton" class="refreshButton secondary" type="button" aria-label="운영 현황 업데이트">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2 6"></path>
+        <path d="M20 5v6h-6"></path>
+      </svg>
+    </button>
       <button class="secondary" id="logoutButton" type="button">로그아웃</button>
     </div>
   </div>

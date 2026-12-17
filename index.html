@@ -9,7 +9,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
-<link rel="stylesheet" href="assets/festival-typography.css">
+<link rel="stylesheet" href="assets/festival-typography.css?v=2">
 <style>
 :root {
   color-scheme: light;
@@ -53,14 +53,27 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-body:has(#loginPage:not([hidden]), #resumePage:not([hidden])) {
-  --background-wash: rgb(255 247 242 / 68%);
+main {
+  max-width: 624px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
 }
 
-main {
-  max-width: 520px;
-  margin: 0 auto;
-  padding: 24px 22px 40px;
+.managerPanel {
+  padding: clamp(18px, 5vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.managerPanel .refreshButton {
+  --refresh-color: var(--accent);
+  --refresh-border: var(--field-line);
+  --refresh-background: var(--background);
+}
+
+.retryRefresh {
+  margin-top: 12px;
 }
 
 h1, h2, p {
@@ -96,21 +109,7 @@ select:focus-visible {
   outline-offset: 3px;
 }
 
-/* 공통 헤더 */
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.eventName {
-  font-size: 16.1px;
-  color: var(--muted);
-}
+/* 공통 버튼 */
 
 .textButton {
   min-height: 44px;
@@ -124,20 +123,23 @@ select:focus-visible {
 /* 로그인 */
 
 .loginHeading {
-  margin: 36px 0 28px;
+  margin-bottom: 28px;
 }
 
-.schoolName {
-  font-size: 16.1px;
-  color: var(--muted);
-  margin-bottom: 5px;
+.loginHeading h1,
+.clubHeading h1 {
+  font-size: clamp(32px, 6vw, 39px);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
 }
 
-.loginSubtitle {
-  font-size: 16.1px;
-  color: var(--muted);
-  margin-top: 10px;
+.loginRole {
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 650;
 }
+
 
 .field {
   margin-bottom: 20px;
@@ -153,7 +155,7 @@ select:focus-visible {
 .field input,
 .field select {
   width: 100%;
-  min-height: 49px;
+  min-height: 56px;
   padding: 12px;
   border: 1px solid var(--field-line);
   border-radius: 6px;
@@ -164,7 +166,7 @@ select:focus-visible {
 
 .primaryButton {
   width: 100%;
-  min-height: 49px;
+  min-height: 56px;
   border: 1px solid var(--accent);
   border-radius: 6px;
   background: var(--accent);
@@ -252,8 +254,19 @@ select:focus-visible {
 
 /* 관리자 정보 */
 
-.clubHeading {
-  padding: 20px 0 0;
+.clubTitleRow {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.clubTitleRow h1 {
+  min-width: 0;
+}
+
+.clubTitleRow .textButton {
+  flex: 0 0 auto;
 }
 
 .boothName {
@@ -325,7 +338,7 @@ select:focus-visible {
 }
 
 .modeButton {
-  min-height: 52px;
+  min-height: 56px;
   border: 1px solid;
   border-radius: 6px;
   font-size: 18.4px;
@@ -508,13 +521,11 @@ select:focus-visible {
 
 <!-- 최초 실행 화면 -->
 
-<section id="bootPage">
+<section id="bootPage" class="managerPanel">
 
-  <header class="header">
-    <span class="eventName">
-      2026 동아리 발표회
-    </span>
-  </header>
+  <div class="loginHeading">
+    <h1>2026 동아리 발표회</h1>
+  </div>
 
   <div class="loadingArea">
     로그인 정보를 확인하는 중입니다.
@@ -525,26 +536,11 @@ select:focus-visible {
 
 <!-- 로그인 화면 -->
 
-<section id="loginPage" hidden>
-
-  <header class="header">
-    <span class="eventName">
-      2026 동아리 발표회
-    </span>
-  </header>
+<section id="loginPage" class="managerPanel" hidden>
 
   <div class="loginHeading">
-
-    <p class="schoolName">
-      대전노은고등학교
-    </p>
-
-    <h1>부스 관리자 로그인</h1>
-
-    <p class="loginSubtitle">
-      동아리를 선택하고 관리자코드를 입력하세요.
-    </p>
-
+    <h1>2026 동아리 발표회</h1>
+    <p class="loginRole">부스 관리자</p>
   </div>
 
   <div class="field">
@@ -561,13 +557,13 @@ select:focus-visible {
 
   <div class="field">
 
-    <label for="code">관리자코드</label>
+    <label for="code">관리자 코드</label>
 
     <input
       id="code"
       type="password"
       maxlength="8"
-      placeholder="8자리 관리자코드"
+      placeholder="8자리 관리자 코드"
       autocomplete="off"
       autocapitalize="characters"
       spellcheck="false">
@@ -588,35 +584,24 @@ select:focus-visible {
     hidden>
   </p>
 
-  <button
-    id="reloadClubsBtn"
-    class="secondaryButton"
-    style="margin-top:12px"
-    hidden>
-    다시 불러오기
-  </button>
+  <button id="reloadClubsBtn" class="refreshButton retryRefresh" type="button" aria-label="동아리 목록 다시 불러오기" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2 6"></path>
+        <path d="M20 5v6h-6"></path>
+      </svg>
+    </button>
 
 </section>
 
 
 <!-- 이전 로그인 정보 확인 화면 -->
 
-<section id="resumePage" hidden>
-
-  <header class="header">
-    <span class="eventName">
-      2026 동아리 발표회
-    </span>
-  </header>
+<section id="resumePage" class="managerPanel" hidden>
 
   <div class="loginHeading">
-
-    <p class="schoolName">
-      대전노은고등학교
-    </p>
-
-    <h1>이전 로그인 정보</h1>
-
+    <h1>2026 동아리 발표회</h1>
+    <p class="loginRole">이전 로그인 정보</p>
   </div>
 
   <div class="resumeDetails">
@@ -661,45 +646,28 @@ select:focus-visible {
     hidden>
   </p>
 
-  <button
-    id="retryResumeBtn"
-    class="secondaryButton"
-    style="margin-top:12px"
-    hidden>
-    다시 확인
-  </button>
+  <button id="retryResumeBtn" class="refreshButton retryRefresh" type="button" aria-label="이전 로그인 정보 다시 확인" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2 6"></path>
+        <path d="M20 5v6h-6"></path>
+      </svg>
+    </button>
 
 </section>
 
 
 <!-- 관리자 화면 -->
 
-<section id="managerPage" hidden>
+<section id="managerPage" class="managerPanel" hidden>
 
-  <header class="header">
-
-    <span class="eventName">
-      2026 동아리 발표회
-    </span>
-
-    <button
-      id="logoutBtn"
-      class="textButton">
-      로그아웃
-    </button>
-
+  <header class="clubHeading">
+    <div class="clubTitleRow">
+      <h1 id="managerTitle">동아리명</h1>
+      <button id="logoutBtn" class="textButton" type="button">로그아웃</button>
+    </div>
+    <p id="boothName" class="boothName"></p>
   </header>
-
-  <div class="clubHeading">
-
-    <h1 id="managerTitle">동아리명</h1>
-
-    <p
-      id="boothName"
-      class="boothName">
-    </p>
-
-  </div>
 
   <section class="countSection">
 
@@ -719,11 +687,13 @@ select:focus-visible {
 
       </div>
 
-      <button
-        id="refreshBtn"
-        class="textButton">
-        새로고침
-      </button>
+      <button id="refreshBtn" class="refreshButton" type="button" aria-label="현재 부스 인원 업데이트">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2 6"></path>
+        <path d="M20 5v6h-6"></path>
+      </svg>
+    </button>
 
     </div>
 
@@ -928,7 +898,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.10';
+const APP_VERSION = '2.11';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -3260,7 +3230,7 @@ async function scanSuccess(value) {
       );
       message(
         'scanStatus',
-        '학생 화면의 ‘내 QR’에서 상태를 새로고침해 처리 여부를 확인한 뒤, 필요할 때만 다시 스캔하세요.'
+        '학생 화면의 ‘입·퇴장 QR’에서 회전 화살표를 눌러 처리 상태를 확인하세요.'
       );
 
     } else {

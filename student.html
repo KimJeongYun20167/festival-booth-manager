@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>2026 동아리 발표회</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="assets/festival-typography.css">
+<link rel="stylesheet" href="assets/festival-typography.css?v=2">
 <style>
 :root {
   color-scheme: light;
@@ -234,23 +234,6 @@ textarea {
 }
 
 #qrGuide.error { color: var(--red); }
-
-.refreshStateButton {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--green);
-}
-
-.refreshStateButton svg {
-  width: 25px;
-  height: 25px;
-}
 
 #currentBooth {
   margin-top: 5px;
@@ -591,13 +574,13 @@ nav {
       <div class="heading">
         <div class="row">
           <h1>입·퇴장 QR</h1>
-          <button id="refreshStateBtn" class="refreshStateButton" type="button" aria-label="상태 새로고침">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 11a8 8 0 1 0-2 6"></path>
-              <path d="M20 5v6h-6"></path>
-            </svg>
-          </button>
+          <button id="refreshStateBtn" class="refreshButton" type="button" aria-label="입·퇴장 상태 업데이트">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2 6"></path>
+        <path d="M20 5v6h-6"></path>
+      </svg>
+    </button>
         </div>
         <p id="currentBooth" class="muted"></p>
       </div>
@@ -628,9 +611,13 @@ nav {
       <div class="heading">
         <div class="row">
           <h1>부스 현황</h1>
-          <button id="refreshBoothsBtn" class="textButton">
-            새로고침
-          </button>
+          <button id="refreshBoothsBtn" class="refreshButton" type="button" aria-label="부스 현황 업데이트">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 11a8 8 0 1 0-2 6"></path>
+        <path d="M20 5v6h-6"></path>
+      </svg>
+    </button>
         </div>
         <p id="boothUpdated" class="small"></p>
       </div>
@@ -762,7 +749,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.17';
+const APP_VERSION = '3.18';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1405,7 +1392,7 @@ function startApp() {
 }
 
 // ========================================
-// 학생 상태 새로고침
+// 학생 상태 업데이트
 // ========================================
 
 async function refreshState() {
@@ -1674,7 +1661,7 @@ function renderQR() {
     cover.hidden = false;
     if (!cover.textContent) {
       cover.textContent = 'QR을 불러오지 못했습니다.';
-      guide.textContent = '상태 새로고침을 눌러 주세요.';
+      guide.textContent = '회전 화살표를 눌러 다시 확인해 주세요.';
     }
     return;
   }
