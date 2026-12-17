@@ -724,7 +724,7 @@ select:focus-visible {
 <iframe name="festivalManagerCountFrame" title="부스 인원 조회" hidden></iframe>
 
 
-<script src="booth-catalog.js"></script>
+<script src="booth-catalog.js?v=2"></script>
 <script>
 'use strict';
 
@@ -733,7 +733,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.19';
+const APP_VERSION = '2.20';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1073,7 +1073,7 @@ async function loadClubs() {
 
       .map(item => ({
         id: String(item.id),
-        name: String(item.name || '').trim(),
+        name: managerClubName(item.id, item.name),
         boothName: String(item.boothName || '')
       }))
 
@@ -1178,7 +1178,7 @@ function saveSession(data) {
         session,
         clubId,
         expiresAt,
-        clubName: data?.clubName || clubMap.get(clubId)?.name || '',
+        clubName: managerClubName(clubId, data?.clubName, clubMap.get(clubId)?.name),
         boothName: data?.boothName || clubMap.get(clubId)?.boothName || ''
       })
     );
@@ -1304,9 +1304,15 @@ function saveCameraPreference() {
 // 8. 관리자 화면 표시
 // ========================================
 
+function managerClubName(id, ...candidates) {
+  return candidates.map(name => String(name || '').trim())
+    .find(name => name && !/^club\d+$/i.test(name)) ||
+    window.festivalBoothInfo?.(id)?.name || '';
+}
+
 function managerBoothLabel(data, club) {
   const booth = {
-    name: data?.clubName || club?.name,
+    name: managerClubName(clubId, data?.clubName, club?.name),
     boothName: data?.boothName || club?.boothName || ''
   };
   const details = window.festivalBoothDetails?.(booth) ?? booth;
@@ -1317,10 +1323,7 @@ function showManager(data) {
 
   const club = clubMap.get(clubId);
 
-  $('managerTitle').textContent =
-    data.clubName ||
-    club?.name ||
-    clubId;
+  $('managerTitle').textContent = managerClubName(clubId, data.clubName, club?.name) || '부스 관리자';
 
   $('boothName').textContent = managerBoothLabel(data, club);
 
@@ -1498,7 +1501,7 @@ function showResume(saved) {
   const club = clubMap.get(saved.clubId);
   savedCandidate = saved;
 
-  $('resumeClub').textContent = saved.clubName || club?.name || '';
+  $('resumeClub').textContent = managerClubName(saved.clubId, saved.clubName, club?.name);
   $('continueBtn').disabled = false;
   $('differentLoginBtn').disabled = false;
   $('retryResumeBtn').hidden = true;
@@ -2881,9 +2884,7 @@ async function scanSuccess(value) {
       result.currentClubId ||
       '';
 
-    const otherName =
-      clubMap.get(otherId)?.name ||
-      otherId;
+    const otherName = managerClubName(otherId, clubMap.get(otherId)?.name);
 
     const studentLabel = [
       result.studentId,
