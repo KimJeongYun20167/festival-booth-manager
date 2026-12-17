@@ -1,6 +1,6 @@
 'use strict';
 
-window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onAvailability }) {
+window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitProgress, onAvailability }) {
   const sdk = 'https://www.gstatic.com/firebasejs/11.10.0/';
   let credentials = null;
   let view = null;
@@ -92,8 +92,11 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onAvailab
         if (!ready) return;
         const initial = !current.receivedServerSnapshot;
         current.receivedServerSnapshot = true;
-        if (!snapshot.exists()) return;
-        const data = snapshot.data();
+        const data = snapshot.exists() ? snapshot.data() : null;
+        const exit = data?.exitProgress;
+        const expiresAt = exit?.expiresAt?.toMillis?.();
+        const validExit = /^[a-f0-9]{32}$/i.test(exit?.visitId || '') && Number.isFinite(expiresAt);
+        onExitProgress?.(validExit ? { visitId: exit.visitId, expiresAt } : null);
         const at = data?.enteredAt?.toMillis?.();
         if (!Number.isFinite(at) || !/^club\d{2}$/.test(data.clubId || '')) return;
 
