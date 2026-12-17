@@ -335,7 +335,7 @@ textarea {
 /* 후기 화면 */
 
 .reviewHeading {
-  margin: 18px 0 22px;
+  margin: 16px 0;
 }
 
 .reviewTitleRow {
@@ -352,10 +352,14 @@ textarea {
   height: 44px;
   padding: 0;
   border: 0;
+  margin-inline-start: -10px;
   background: transparent;
   color: var(--green);
-  font-size: 28px;
-  line-height: 1;
+}
+
+.reviewBackButton svg {
+  width: 25px;
+  height: 25px;
 }
 
 .reviewHeading h1 {
@@ -364,44 +368,50 @@ textarea {
   letter-spacing: -.8px;
 }
 
+.reviewBoothInfo {
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+
 .reviewClub {
-  margin-top: 14px;
-  font-size: 18.4px;
-  font-weight: 650;
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .reviewBooth {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 17.25px;
   color: var(--muted);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .reviewNotice {
-  margin: 22px 0 28px;
-  font-size: 17.25px;
-  line-height: 1.7;
+  margin: 0 0 14px;
+  font-size: 16px;
+  line-height: 1.5;
   color: var(--muted);
+  word-break: keep-all;
 }
 
 .ratingSection {
-  border-top: 1px solid var(--line);
-  padding-top: 24px;
-  margin-bottom: 32px;
+  margin: 18px 0;
 }
 
 .reviewLabel {
   display: block;
-  font-size: 17.25px;
-  font-weight: 650;
-  margin-bottom: 12px;
+  font-size: 18.4px;
+  font-weight: 700;
+  margin-bottom: 6px;
 }
 
 .stars {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  margin: 18px 0 0;
+  gap: 4px;
 }
 
 .star {
@@ -413,25 +423,25 @@ textarea {
   padding: 5px;
   border: 0;
   background: none;
-  color: var(--olive);
+  color: var(--green);
 }
 
 .star svg {
-  width: 35px;
-  height: 35px;
+  width: 31px;
+  height: 31px;
   display: block;
 }
 
 .star:disabled { opacity: 1; }
 
 .reviewField {
-  margin: 0 0 18px;
+  margin: 0 0 10px;
 }
 
 #reviewText {
   display: block;
-  min-height: 180px;
-  background: transparent;
+  min-height: 150px;
+  background: rgb(250 250 245 / 82%);
   border: 1px solid var(--sage);
   border-radius: 5px;
   padding: 14px;
@@ -777,32 +787,38 @@ nav {
       <div class="reviewHeading">
         <div class="reviewTitleRow">
           <button id="backReviewBtn" class="reviewBackButton" type="button"
-            aria-label="이전 화면으로 돌아가기"><span aria-hidden="true">←</span></button>
+            aria-label="이전 화면으로 돌아가기">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>
+            </svg>
+          </button>
           <h1>부스 후기</h1>
         </div>
-        <h3 id="reviewClubName" class="reviewClub"></h3>
+      </div>
+
+      <div class="reviewBoothInfo">
+        <p id="reviewClubName" class="reviewClub"></p>
         <p id="reviewBoothName" class="reviewBooth"></p>
+      </div>
+
+      <div class="ratingSection">
+        <p id="reviewRatingLabel" class="reviewLabel">만족도</p>
+        <div id="stars"
+          class="stars"
+          role="group"
+          aria-labelledby="reviewRatingLabel"></div>
+      </div>
+
+      <div class="reviewField">
+        <label for="reviewText" class="reviewLabel">체험 후기</label>
+        <textarea id="reviewText" rows="4"></textarea>
       </div>
 
       <p class="reviewNotice">
         성실하게 후기를 작성한 학생에게는
         소정의 상품이 제공됩니다.
       </p>
-
-      <div class="ratingSection">
-        <h3 class="reviewLabel">만족도</h3>
-        <div id="stars"
-          class="stars"
-          role="group"
-          aria-label="만족도"></div>
-      </div>
-
-      <div class="reviewField">
-        <label for="reviewText" class="reviewLabel">
-          부스 체험 후기를 작성해 주세요.
-        </label>
-        <textarea id="reviewText" rows="6"></textarea>
-      </div>
 
       <button id="submitReviewBtn" class="primary" disabled>
         제출하기
@@ -870,7 +886,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.26';
+const APP_VERSION = '3.27';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
