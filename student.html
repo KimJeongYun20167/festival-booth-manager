@@ -6,7 +6,7 @@
 <title>2026 대전노은고등학교 동아리 발표회</title>
 <link rel="preconnect" href="https://script.google.com">
 <script id="qrLibrary" defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="assets/festival-typography.css?v=3">
+<link rel="stylesheet" href="assets/festival-typography.css?v=4">
 <style>
 :root {
   color-scheme: light;
@@ -282,18 +282,7 @@ textarea {
 .qrSpinner {
   width: 32px;
   height: 32px;
-  border: 3px solid rgb(54 73 45 / 22%);
-  border-top-color: var(--green);
-  border-radius: 50%;
-  animation: qrSpin .9s linear infinite;
-}
-
-@keyframes qrSpin {
-  to { transform: rotate(360deg); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .qrSpinner { animation: none; }
+  border-width: 3px;
 }
 
 #qrCoverText:empty { display: none; }
@@ -738,7 +727,7 @@ nav {
           <div id="qrCover" class="qrCover" hidden>
             <img id="qrLockImage" class="qrLockImage" src="assets/qr-heart-lock.webp"
               width="240" height="300" alt="" loading="lazy" decoding="async" hidden>
-            <span id="qrSpinner" class="qrSpinner" aria-hidden="true" hidden></span>
+            <span id="qrSpinner" class="loadingSpinner qrSpinner" aria-hidden="true" hidden></span>
             <p id="qrCoverText" role="status"></p>
             <button id="writeReviewBtn" type="button" hidden>
               후기 작성하기
@@ -905,7 +894,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.36';
+const APP_VERSION = '3.37';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1102,12 +1091,12 @@ window.addEventListener('message', event => {
 // 공통 화면 관리
 // ========================================
 
-function message(id, text, error = false) {
+function message(id, text, error = false, waiting = false) {
 
-  $(id).textContent = text;
-
-  $(id).className =
-    'status' + (error ? ' error' : '');
+  const element = $(id);
+  element.textContent = text;
+  element.className = 'status' + (error ? ' error' : '');
+  element.toggleAttribute('data-waiting', waiting);
 }
 
 function setBusy(value) {
@@ -1422,7 +1411,7 @@ async function refreshBooths() {
   if (button.disabled || !session) return;
 
   button.disabled = true;
-  message('boothMessage', '부스 현황을 불러오는 중입니다.');
+  message('boothMessage', '부스 현황을 불러오는 중입니다.', false, true);
 
   try {
 
@@ -1492,7 +1481,7 @@ async function login() {
 
   setBusy(true);
 
-  message('loginMessage', '로그인 확인 중');
+  message('loginMessage', '로그인 확인 중', false, true);
 
   try {
 
@@ -1560,7 +1549,7 @@ async function continueStudentLogin() {
   }
 
   setBusy(true);
-  message('resumeMessage', '로그인 정보를 확인하는 중입니다.');
+  message('resumeMessage', '로그인 정보를 확인하는 중입니다.', false, true);
   try {
     const result = await api('studentState', { studentSession: saved.session }, 18000);
     if (result?.studentId !== saved.studentId || !validExpiry(result.expiresAt)) {
@@ -1604,7 +1593,7 @@ async function refreshState() {
   } else if (tab === 'qr' && state?.state === 'exit_ready') {
     manualAttendanceStatus = '퇴장 상태 확인 중';
   }
-  message('globalMessage', manualAttendanceStatus ? '' : '상태 확인 중');
+  message('globalMessage', manualAttendanceStatus ? '' : '상태 확인 중', false, !manualAttendanceStatus);
   if (manualAttendanceStatus) renderCurrentBooth();
 
   try {
@@ -1692,6 +1681,7 @@ function renderCurrentBooth() {
   }
 
   status.dataset.state = pendingLabel ? 'pending' : inside ? 'inside' : 'outside';
+  title.toggleAttribute('data-waiting', Boolean(pendingLabel));
   if (title.textContent !== label) title.textContent = label;
   if (detail.textContent !== location) detail.textContent = location;
   status.hidden = false;
@@ -2237,7 +2227,7 @@ async function openReview(clubId) {
   $('submitReviewBtn').hidden = true;
   renderReviewBooth(clubId);
   renderStars();
-  message('reviewMessage', '후기 확인 중');
+  message('reviewMessage', '후기 확인 중', false, true);
   message('globalMessage', '');
   setBusy(true);
   $('backReviewBtn').disabled = false;
@@ -2345,7 +2335,7 @@ async function submitReview() {
 
   saveDraft();
 
-  message('reviewMessage', '후기 저장 중');
+  message('reviewMessage', '후기 저장 중', false, true);
 
   try {
 
@@ -2372,6 +2362,7 @@ async function submitReview() {
 
     selectedClub = '';
 
+    message('reviewMessage', '');
     showTab('qr');
 
     message('globalMessage', '');
@@ -2475,7 +2466,7 @@ async function logout() {
   $('studentId').value = '';
   $('issuanceCode').value = '';
   showPage('loginPage');
-  message('loginMessage', '이전 로그인 종료 중');
+  message('loginMessage', '이전 로그인 종료 중', false, true);
   let warning = '';
 
   try {
