@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>2026 동아리 발표회</title>
+<title>2026 대전노은고등학교 동아리 발표회</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <link rel="stylesheet" href="assets/festival-typography.css?v=2">
 <style>
@@ -84,6 +84,17 @@ textarea:focus-visible {
   padding-bottom: 14px;
   font-size: 17.25px;
   color: var(--muted);
+}
+
+.eventTitle {
+  min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.header .row {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .heading { margin: 28px 0 22px; }
@@ -495,7 +506,7 @@ nav {
   <!-- 로그인 확인 -->
 
   <section id="bootPage">
-    <header class="header">2026 동아리 발표회</header>
+    <header class="header"><span class="eventTitle">2026 대전노은고등학교 동아리 발표회</span></header>
     <p class="heading muted" id="bootMessage">
       로그인 정보를 확인하는 중입니다.
     </p>
@@ -507,9 +518,8 @@ nav {
   <!-- 학생 로그인 -->
 
   <section id="loginPage" hidden>
-    <header class="header">2026 동아리 발표회</header>
+    <header class="header"><span class="eventTitle">2026 대전노은고등학교 동아리 발표회</span></header>
     <div class="heading">
-      <p class="muted">대전노은고등학교</p>
       <h1>학생 로그인</h1>
     </div>
 
@@ -538,9 +548,8 @@ nav {
   <!-- 이전 학생 로그인 정보 -->
 
   <section id="resumePage" aria-labelledby="resumeHeading" hidden>
-    <header class="header">2026 동아리 발표회</header>
+    <header class="header"><span class="eventTitle">2026 대전노은고등학교 동아리 발표회</span></header>
     <div class="heading">
-      <p class="muted">대전노은고등학교</p>
       <h1 id="resumeHeading">이전 로그인 정보</h1>
     </div>
     <div class="resumeDetails">
@@ -558,7 +567,7 @@ nav {
   <section id="appPage" hidden>
 
     <header class="header">
-      <span>2026 동아리 발표회</span>
+      <span class="eventTitle">2026 대전노은고등학교 동아리 발표회</span>
       <div class="row">
         <span id="studentLabel"></span>
         <button id="logoutBtn" class="textButton">로그아웃</button>
