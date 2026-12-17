@@ -97,6 +97,25 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
+.loginHeading {
+  margin-bottom: 28px;
+}
+
+.loginHeading h1 {
+  font-size: clamp(32px, 6vw, 39px);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+
+  word-break: keep-all;
+}
+
+.loginRole {
+  margin-top: 8px;
+  color: var(--green);
+  font-size: 20px;
+  font-weight: 650;
+}
+
 .heading { margin: 28px 0 22px; }
 
 .muted {
@@ -530,8 +549,10 @@ nav {
   <!-- 로그인 확인 -->
 
   <section id="bootPage">
-    <header class="header"><span class="eventTitle">2026 대전노은고등학교 동아리 발표회</span></header>
-    <p class="heading muted" id="bootMessage">
+    <div class="loginHeading">
+      <h1>2026 대전노은고등학교 동아리 발표회</h1>
+    </div>
+    <p class="muted" id="bootMessage">
       로그인 정보를 확인하는 중입니다.
     </p>
     <button id="bootRetryBtn" class="secondary" hidden>
@@ -542,9 +563,9 @@ nav {
   <!-- 학생 로그인 -->
 
   <section id="loginPage" hidden>
-    <header class="header"><span class="eventTitle">2026 대전노은고등학교 동아리 발표회</span></header>
-    <div class="heading">
-      <h1>학생 로그인</h1>
+    <div class="loginHeading">
+      <h1>2026 대전노은고등학교 동아리 발표회</h1>
+      <p class="loginRole">학생 로그인</p>
     </div>
 
     <div class="field">
@@ -572,9 +593,9 @@ nav {
   <!-- 이전 학생 로그인 정보 -->
 
   <section id="resumePage" aria-labelledby="resumeHeading" hidden>
-    <header class="header"><span class="eventTitle">2026 대전노은고등학교 동아리 발표회</span></header>
-    <div class="heading">
-      <h1 id="resumeHeading">이전 로그인 정보</h1>
+    <div class="loginHeading">
+      <h1>2026 대전노은고등학교 동아리 발표회</h1>
+      <p class="loginRole" id="resumeHeading">이전 로그인 정보</p>
     </div>
     <div class="resumeDetails">
       <p class="muted">저장된 학번</p>
