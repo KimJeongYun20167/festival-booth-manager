@@ -6,8 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2026 대전노은고등학교 동아리 발표회</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://script.google.com">
 
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <link rel="stylesheet" href="assets/festival-typography.css?v=3">
 <style>
@@ -84,6 +85,10 @@ button, input, select {
 button {
   cursor: pointer;
   touch-action: manipulation;
+}
+
+button:enabled:active {
+  opacity: .72;
 }
 
 button:disabled {
@@ -724,7 +729,7 @@ select:focus-visible {
 <iframe name="festivalManagerCountFrame" title="부스 인원 조회" hidden></iframe>
 
 
-<script src="booth-catalog.js?v=2"></script>
+<script src="booth-catalog.js?v=3"></script>
 <script>
 'use strict';
 
@@ -733,7 +738,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.21';
+const APP_VERSION = '2.22';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1039,16 +1044,30 @@ window.addEventListener('message', event => {
 // 5. 참여 동아리 목록
 // ========================================
 
+function useClubList(list) {
+  const selected = $('club').value;
+  const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const sameOptions = clubs.length === sorted.length &&
+    clubs.every((club, index) => club.id === sorted[index].id && club.name === sorted[index].name);
+  clubs = sorted;
+  clubMap = new Map(clubs.map(club => [club.id, club]));
+  if (sameOptions) return;
+
+  const placeholder = new Option('동아리 선택', '', true, true);
+  placeholder.disabled = true;
+  $('club').replaceChildren(placeholder, ...clubs.map(club => new Option(club.name, club.id)));
+  if (clubMap.has(selected)) $('club').value = selected;
+}
+
 async function loadClubs() {
 
-  $('club').disabled = true;
-  $('loginBtn').disabled = true;
+  const initial = !clubs.length;
+  if (initial) {
+    $('club').disabled = true;
+    $('loginBtn').disabled = true;
+    message('loginMessage', '동아리 목록을 불러오는 중입니다.');
+  }
   $('reloadClubsBtn').hidden = true;
-
-  message(
-    'loginMessage',
-    '동아리 목록을 불러오는 중입니다.'
-  );
 
   try {
 
@@ -1061,7 +1080,7 @@ async function loadClubs() {
       );
     }
 
-    clubs = result
+    const list = result
 
       .filter(item =>
         item &&
@@ -1080,62 +1099,34 @@ async function loadClubs() {
       .filter(item => item.name);
 
     const uniqueIds =
-      new Set(clubs.map(item => item.id));
+      new Set(list.map(item => item.id));
 
-    if (uniqueIds.size !== clubs.length) {
+    if (uniqueIds.size !== list.length) {
 
       throw new Error(
         '동아리 ID가 중복되었습니다.'
       );
     }
 
-    if (!clubs.length) {
+    if (!list.length) {
       throw new Error('참여 동아리 목록이 비어 있습니다.');
     }
 
-    clubs.sort((a, b) =>
-      a.name.localeCompare(b.name, 'ko')
-    );
-
-    clubMap = new Map(
-      clubs.map(item => [item.id, item])
-    );
-
-    $('club').replaceChildren();
-
-    const placeholder =
-      document.createElement('option');
-
-    placeholder.value = '';
-    placeholder.textContent = '동아리 선택';
-    placeholder.disabled = true;
-    placeholder.selected = true;
-
-    $('club').appendChild(placeholder);
-
-    for (const club of clubs) {
-
-      const option =
-        document.createElement('option');
-
-      option.value = club.id;
-      option.textContent = club.name;
-
-      $('club').appendChild(option);
+    if (!loginBusy && !loggingOut) {
+      useClubList(list);
+      $('club').disabled = false;
+      $('loginBtn').disabled = false;
+      if (initial) message('loginMessage', '');
     }
-
-    $('club').disabled = false;
-    $('loginBtn').disabled = false;
-
-    message('loginMessage', '');
 
     return true;
 
   } catch (error) {
 
-    clubs = [];
-
-    clubMap.clear();
+    if (!initial) {
+      $('reloadClubsBtn').hidden = false;
+      return false;
+    }
 
     $('club').replaceChildren();
 
@@ -3304,6 +3295,13 @@ async function initialize() {
   showPage('bootPage');
 
   restoreCameraPreference();
+
+  const cachedClubs = window.festivalBooths?.();
+  if (cachedClubs?.length) {
+    useClubList(cachedClubs);
+    $('club').disabled = false;
+    $('loginBtn').disabled = false;
+  }
 
   try {
 
