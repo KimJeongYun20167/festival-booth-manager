@@ -59,14 +59,7 @@ main {
   padding: 24px 20px 40px;
 }
 
-.managerPanel {
-  padding: clamp(18px, 5vw, 32px);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--background);
-}
-
-.managerPanel .refreshButton {
+.refreshButton {
   --refresh-color: var(--accent);
   --refresh-border: var(--field-line);
   --refresh-background: var(--background);
@@ -214,36 +207,12 @@ select:focus-visible {
 
 /* 이전 로그인 확인 */
 
-.resumeDetails {
-  padding: 20px 0 24px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
-}
-
-.resumeLabel {
-  font-size: 16.1px;
-  color: var(--muted);
-  margin-bottom: 6px;
-}
-
 .resumeClub {
-  font-size: 28.75px;
-  font-weight: 750;
+  margin-bottom: 24px;
+  font-size: clamp(28px, 5vw, 36px);
+  line-height: 1.2;
   letter-spacing: -.5px;
   overflow-wrap: anywhere;
-}
-
-.resumeBooth {
-  margin-top: 5px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.resumeExpiry {
-  font-size: 16.1px;
-  color: var(--accent);
-  margin-top: 18px;
 }
 
 .differentLogin {
@@ -521,7 +490,7 @@ select:focus-visible {
 
 <!-- 최초 실행 화면 -->
 
-<section id="bootPage" class="managerPanel">
+<section id="bootPage">
 
   <div class="loginHeading">
     <h1>2026 동아리 발표회</h1>
@@ -536,7 +505,7 @@ select:focus-visible {
 
 <!-- 로그인 화면 -->
 
-<section id="loginPage" class="managerPanel" hidden>
+<section id="loginPage" hidden>
 
   <div class="loginHeading">
     <h1>2026 동아리 발표회</h1>
@@ -597,35 +566,14 @@ select:focus-visible {
 
 <!-- 이전 로그인 정보 확인 화면 -->
 
-<section id="resumePage" class="managerPanel" hidden>
+<section id="resumePage" hidden>
 
   <div class="loginHeading">
     <h1>2026 동아리 발표회</h1>
     <p class="loginRole">이전 로그인 정보</p>
   </div>
 
-  <div class="resumeDetails">
-
-    <p class="resumeLabel">
-      로그인한 동아리
-    </p>
-
-    <p
-      id="resumeClub"
-      class="resumeClub">
-    </p>
-
-    <p
-      id="resumeBooth"
-      class="resumeBooth">
-    </p>
-
-    <p
-      id="resumeExpiry"
-      class="resumeExpiry">
-    </p>
-
-  </div>
+  <h2 id="resumeClub" class="resumeClub"></h2>
 
   <button
     id="continueBtn"
@@ -659,7 +607,7 @@ select:focus-visible {
 
 <!-- 관리자 화면 -->
 
-<section id="managerPage" class="managerPanel" hidden>
+<section id="managerPage" hidden>
 
   <header class="clubHeading">
     <div class="clubTitleRow">
@@ -898,7 +846,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.11';
+const APP_VERSION = '2.12';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1703,9 +1651,7 @@ function showResume(saved) {
   const club = clubMap.get(saved.clubId);
   savedCandidate = saved;
 
-  $('resumeClub').textContent = saved.clubName || club?.name || saved.clubId;
-  $('resumeBooth').textContent = managerBoothLabel(saved, club);
-  $('resumeExpiry').textContent = '로그인 만료: ' + formatExpiry(saved.expiresAt);
+  $('resumeClub').textContent = saved.clubName || club?.name || '';
   $('continueBtn').disabled = false;
   $('differentLoginBtn').disabled = false;
   $('retryResumeBtn').hidden = true;
