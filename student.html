@@ -549,16 +549,17 @@ textarea {
   color: var(--muted);
 }
 
-.boothOccupancy[data-level="low"] { color: var(--green); --meter-fill: #47824b; }
-.boothOccupancy[data-level="medium"] { color: #79550b; --meter-fill: #cf9f12; }
-.boothOccupancy[data-level="high"] { color: var(--red); --meter-fill: #b53730; }
+.boothOccupancy[data-level="low"] { color: var(--green); --meter-fill: #186553; }
+.boothOccupancy[data-level="medium"] { color: #79550b; --meter-fill: #9a5800; }
+.boothOccupancy[data-level="high"] { color: var(--red); --meter-fill: #a62736; }
 
 .boothMeter {
   width: 100%;
-  height: 8px;
+  height: 12px;
   overflow: hidden;
-  border-radius: 5px;
-  background: var(--line);
+  border: 1px solid #657263;
+  border-radius: 6px;
+  background: #fafaf5;
 }
 
 .boothMeterFill {
@@ -904,7 +905,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.35';
+const APP_VERSION = '3.36';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
