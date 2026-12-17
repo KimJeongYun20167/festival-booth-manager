@@ -887,12 +887,12 @@ nav {
 <iframe name="festivalBoothGatewayFrame"
   title="부스 현황 통신" hidden></iframe>
 
-<script src="booth-catalog.js"></script>
+<script src="booth-catalog.js?v=2"></script>
 <script src="student-entry-realtime.js?v=2"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.28';
+const APP_VERSION = '3.29';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -1273,11 +1273,8 @@ function acceptState(result) {
 
 function clubInfo(id) {
 
-  return boothMap.get(id) || {
-    id,
-    name: id,
-    boothName: ''
-  };
+  return boothMap.get(id) || window.festivalBoothInfo?.(id) ||
+    { id, name: '', boothName: '' };
 }
 
 async function loadBoothsInternal() {
@@ -1288,9 +1285,16 @@ async function loadBoothsInternal() {
     throw new Error('부스 현황 응답 오류');
   }
 
-  const catalog = result.booths.map(booth => window.festivalBoothDetails?.(booth) ?? booth);
+  const catalog = result.booths.map(booth => {
+    const name = String(booth.name || '').trim();
+    const knownName = name && !/^club\d+$/i.test(name)
+      ? name
+      : window.festivalBoothInfo?.(booth.id)?.name || '';
+    const identifiedBooth = { ...booth, name: knownName };
+    return window.festivalBoothDetails?.(identifiedBooth) ?? identifiedBooth;
+  });
   boothMap = new Map(catalog.map(booth => [booth.id, booth]));
-  booths = catalog.filter(booth => !window.festivalBoothExcluded?.(booth));
+  booths = catalog.filter(booth => booth.name && !window.festivalBoothExcluded?.(booth));
 
   lastBoothCheck = Date.now();
 
@@ -1308,6 +1312,7 @@ async function loadBoothsInternal() {
   renderBooths();
   renderCurrentBooth();
   renderHistory();
+  if (tab === 'review' && selectedClub) renderReviewBooth(selectedClub);
 }
 
 function makeText(tag, text, className = '') {
@@ -1634,7 +1639,7 @@ function renderCurrentBooth() {
 
   if (inside) {
     label = '입장 완료';
-    location = clubName + ' · 체험 중';
+    location = clubName ? clubName + ' · 체험 중' : '체험 중';
   } else if (lastExitedClubId) {
     label = '퇴장 완료';
     location = clubName;
@@ -1960,7 +1965,7 @@ function renderHistory() {
 
     info.append(
 
-      makeText('h3', club.name),
+      makeText('h3', club.name || '방문 부스'),
 
       makeText('p', club.boothName, 'muted'),
 
@@ -2138,6 +2143,12 @@ function renderStars() {
 // 후기 작성 화면 열기
 // ========================================
 
+function renderReviewBooth(clubId) {
+  const club = clubInfo(clubId);
+  $('reviewClubName').textContent = club.name;
+  $('reviewBoothName').textContent = club.boothName;
+}
+
 async function openReview(clubId) {
 
   if (busy || !state) return;
@@ -2211,11 +2222,7 @@ async function openReview(clubId) {
 
     }
 
-    const club = clubInfo(clubId);
-
-    $('reviewClubName').textContent = club.name;
-
-    $('reviewBoothName').textContent = club.boothName;
+    renderReviewBooth(clubId);
 
     $('submitReviewBtn').textContent =
       result.exists ? '수정하기' : '제출하기';
