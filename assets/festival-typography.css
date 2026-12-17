@@ -7,9 +7,11 @@
 }
 
 :root {
-  --festival-font: "Black Han Sans", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --festival-font: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", system-ui, sans-serif;
+  --festival-heading-font: "Black Han Sans", var(--festival-font);
 }
 
-body {
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--festival-heading-font);
   font-synthesis-weight: none;
 }
