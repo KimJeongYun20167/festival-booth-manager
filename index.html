@@ -22,7 +22,6 @@
   --tint: #F1DCDA;
   --line: #DBC1BE;
   --enter: #38523B;
-  --enter-fill: #DDE7D8;
   --exit: #9B232C;
   --error-text: #80181F;
 }
@@ -63,6 +62,11 @@ main {
   --refresh-color: var(--accent);
   --refresh-border: var(--field-line);
   --refresh-background: var(--background);
+}
+
+#refreshBtn {
+  border-color: transparent;
+  background: transparent;
 }
 
 .retryRefresh {
@@ -302,38 +306,31 @@ select:focus-visible {
 
 .modeButtons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .modeButton {
   min-height: 56px;
-  border: 1px solid;
-  border-radius: 6px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 3px solid var(--line);
+  background: transparent;
+  color: var(--text);
   font-size: 18.4px;
-  font-weight: 700;
-  background: var(--background);
+  font-weight: 600;
 }
 
-.enterButton {
+.enterButton[aria-pressed="true"] {
+  border-bottom-color: var(--enter);
   color: var(--enter);
-  border-color: var(--enter);
+  font-weight: 750;
 }
 
-.exitButton {
+.exitButton[aria-pressed="true"] {
+  border-bottom-color: var(--exit);
   color: var(--exit);
-  border-color: var(--exit);
-}
-
-.enterButton.active {
-  background: var(--enter-fill);
-  color: var(--enter);
-  border-color: var(--enter);
-}
-
-.exitButton.active {
-  background: var(--exit);
-  color: white;
+  font-weight: 750;
 }
 
 /* 카메라 선택 */
@@ -846,7 +843,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.12';
+const APP_VERSION = '2.13';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
