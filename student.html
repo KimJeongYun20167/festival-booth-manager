@@ -890,11 +890,11 @@ nav {
   title="부스 현황 통신" hidden></iframe>
 
 <script src="booth-catalog.js?v=2"></script>
-<script src="student-entry-realtime.js?v=3"></script>
+<script src="student-entry-realtime.js?v=4"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.37';
+const APP_VERSION = '3.38';
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -938,6 +938,13 @@ const entryRealtime = window.createFestivalEntryRealtime?.({
     stopScanStatusCheck();
     scheduleScanStatusCheck();
   },
+  onExitSignal: visit => {
+    if (!state?.scanSignals || !canShowExitQr(exitQrView) || !exitQrView.text ||
+        visit === exitQrView.text.split('.')[1]) return;
+    exitRefreshPending = true;
+    stopScanStatusCheck();
+    scheduleScanStatusCheck();
+  },
   onExitProgress: showExitProgress,
   onAvailability: () => {
     stopScanStatusCheck();
@@ -947,6 +954,7 @@ const entryRealtime = window.createFestivalEntryRealtime?.({
 const EXIT_QR_PATTERN = /^exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64}$/;
 
 let selectedClub = '';
+let createOnly = false;
 let rating = 0;
 let editable = true;
 let reviewReturnTab = 'qr';
@@ -1122,7 +1130,7 @@ function setBusy(value) {
   });
 
   updateReviewControls();
-  if (!busy && entryRefreshPending) {
+  if (!busy && (entryRefreshPending || exitRefreshPending)) {
     stopScanStatusCheck();
     scheduleScanStatusCheck();
   }
@@ -1241,7 +1249,8 @@ function acceptState(result) {
   if (result.state !== state?.state || result.currentClubId !== state?.currentClubId) {
     scanStatusChecks = 0;
   }
-  if (result.state !== 'exit_ready' || result.currentClubId !== state?.currentClubId) {
+  if (result.state !== 'exit_ready' || result.currentClubId !== state?.currentClubId ||
+      (result.activeVisit && result.activeVisit !== state?.activeVisit)) {
     closeExitQr();
   }
   if (result.currentClubId) {
@@ -1452,7 +1461,8 @@ function enterStudentApp(result, token) {
   message('loginMessage', '');
   showPage('appPage');
   showTab('qr');
-  void refreshBooths();
+  // Names are bundled in booth-catalog.js. Fetch occupancy when the tab opens.
+  lastBoothCheck = 0;
 }
 
 async function login() {
@@ -1766,7 +1776,8 @@ function scheduleScanStatusCheck() {
   const canCheck = canCheckScanStatus();
   const watchEntry = canCheck && state.state === 'entry_ready';
   const listening = entryRealtime?.follow(canCheck ? session : '');
-  const live = watchEntry && listening;
+  const live = listening && (watchEntry ||
+    (state?.scanSignals === true && entryRealtime.supportsExitSignal));
   if (!canCheck || scanStatusTimer !== null || pending.has('festivalScanStatusFrame')) return;
 
   // 입장 신호가 도착하면 즉시 원본을 확인한다. 긴 대기 중에는 놓친 신호에도 대비한다.
@@ -1791,6 +1802,7 @@ async function checkScanStatus() {
   const previousState = state;
   const currentSession = session;
   const confirmingEntry = entryRefreshPending;
+  const confirmingExit = exitRefreshPending;
   exitRefreshPending = false;
   entryRefreshPending = '';
   if (confirmingEntry === 'live' && state.state === 'entry_ready') {
@@ -1802,16 +1814,19 @@ async function checkScanStatus() {
     const result = await api('studentState', { studentSession: currentSession }, 12000, true);
     if (session !== currentSession || !canCheckScanStatus()) return;
     if (state !== previousState || busy) {
+      if (confirmingExit && state?.state === 'exit_ready') exitRefreshPending = true;
       if (confirmingEntry && state.state === 'entry_ready') entryRefreshPending ||= confirmingEntry;
       return;
     }
-    if (result.state === previousState.state && result.currentClubId === previousState.currentClubId) return;
+    lastStateCheck = Date.now();
+    if (result.state === previousState.state && result.currentClubId === previousState.currentClubId &&
+        (!result.activeVisit || result.activeVisit === previousState.activeVisit)) return;
 
     acceptState(result);
   } catch (error) {
     if (session === currentSession && state === previousState && canCheckScanStatus()) {
       if (!busy && isSessionError(error)) showExpiredLogin();
-      else if (confirmingEntry) entryRealtime?.fallback();
+      else if (confirmingEntry || confirmingExit) entryRealtime?.fallback();
     }
   } finally {
     if (entryConfirmationSession === currentSession) {
@@ -2235,13 +2250,17 @@ async function openReview(clubId) {
 
   try {
 
-    const result = await api('getReview', {
-      studentSession: session,
-      clubId
-    });
+    // Skip only a first review explicitly identified by the new backend.
+    // Opening history always reads the stored text, including edits on other devices.
+    const fresh = reviewReturnTab === 'qr' && state.state === 'review_required' &&
+      state.currentClubId === clubId && state.newReviewOpen === true &&
+      state.history.some(item => item.clubId === clubId && item.reviewed === false);
+    const result = fresh ? { exists: false, editable: true } :
+      await api('getReview', { studentSession: session, clubId });
 
     if (tab !== 'review') return;
 
+    createOnly = !result.exists;
     editable = result.editable === true;
 
     rating = result.exists
@@ -2339,9 +2358,11 @@ async function submitReview() {
 
   try {
 
+    const requestedAt = Date.now();
     const result = await api('submitReview', {
       studentSession: session,
       clubId: selectedClub,
+      createOnly,
       rating,
       review
     });
@@ -2353,6 +2374,16 @@ async function submitReview() {
     }
 
     acceptState(result);
+    // Use a conservative local expiry, even when the device clock is skewed.
+    const bundled = result.exitQr;
+    if (result.state === 'exit_ready' && bundled && EXIT_QR_PATTERN.test(bundled.qrText) &&
+        bundled.qrText.split('.')[1] === result.activeVisit &&
+        bundled.qrText.split('.')[2] === result.currentClubId &&
+        bundled.expiresAt - bundled.issuedAt === 300000 && requestedAt + 300000 > Date.now()) {
+      closeExitQr();
+      exitQrView = { session, clubId: result.currentClubId, text: bundled.qrText,
+        until: requestedAt + 300000, loading: false, error: '' };
+    }
 
     try {
       localStorage.removeItem(
@@ -2369,6 +2400,7 @@ async function submitReview() {
 
   } catch (error) {
 
+    if (state) delete state.newReviewOpen;
     handleError(error, 'reviewMessage');
 
   } finally {
