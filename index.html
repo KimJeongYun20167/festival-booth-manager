@@ -448,8 +448,11 @@ select:focus-visible {
 }
 
 .result.pending {
-  background: rgb(255 248 235 / 62%);
-  color: #563910;
+  background: transparent;
+  color: var(--accent);
+  text-align: center;
+  padding-inline: 0;
+  border: none;
 }
 
 .result.success {
@@ -469,6 +472,40 @@ select:focus-visible {
     padding-top: 38px;
   }
 }
+.refreshButton[aria-busy="true"] { opacity: 1; }
+.refreshButton[aria-busy="true"] svg { display: none; }
+.refreshButton[aria-busy="true"]::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: festival-spinner-turn .72s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .refreshButton[aria-busy="true"]::after { animation: none; }
+}
+
+
+.loadingSpinner:not([hidden]) {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  visibility: visible;
+  animation: festival-spinner-turn .72s linear infinite;
+}
+.scanFeedback .result.pending .loadingSpinner,
+.attendanceStatus .loadingSpinner,
+.qrCover .qrSpinner:not([hidden]) { width: 32px; height: 32px; border-width: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .loadingSpinner:not([hidden]) { animation: none; }
+}
 </style>
 </head>
 
@@ -484,8 +521,8 @@ select:focus-visible {
     <h1>2026 대전노은고등학교 동아리 발표회</h1>
   </div>
 
-  <div class="loadingArea" data-waiting>
-    로그인 정보를 확인하는 중입니다.
+  <div class="loadingArea">
+    <span class="loadingSpinner" role="status" aria-label="로그인 확인"></span>
   </div>
 
 </section>
@@ -506,7 +543,7 @@ select:focus-visible {
 
     <select id="club" disabled>
       <option value="">
-        동아리 목록 불러오는 중
+        동아리 선택
       </option>
     </select>
 
@@ -726,7 +763,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.24';
+const APP_VERSION = '2.25';
 
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
@@ -843,14 +880,21 @@ function showPage(id) {
 }
 
 
+function spinner(label) {
+  const icon = document.createElement('span');
+  icon.className = 'loadingSpinner';
+  icon.setAttribute('role', 'status');
+  icon.setAttribute('aria-label', label);
+  return icon;
+}
+
 function message(id, text, type = '') {
 
   const element = $(id);
 
-  element.textContent = text;
-
+  if (type === 'waiting') element.replaceChildren(spinner(text));
+  else element.textContent = text;
   element.hidden = !text;
-  element.toggleAttribute('data-waiting', type === 'waiting');
 
   element.className =
     'status' + (type ? ' ' + type : '');
@@ -863,8 +907,8 @@ function showResult(text, type = 'neutral') {
 
   const [title, ...details] = String(text || '').split('\n');
   const heading = $('scanResultTitle');
-  heading.textContent = title;
-  heading.toggleAttribute('data-waiting', type === 'pending');
+  if (type === 'pending') heading.replaceChildren(spinner(title));
+  else heading.textContent = title;
   $('scanResultDetails').textContent = details.join('\n');
   element.className = 'result ' + type;
   element.hidden = false;
@@ -1615,8 +1659,8 @@ async function refreshCount(interactive = false) {
   $('refreshBtn').disabled = true;
 
   const countStatus = $('countStatus');
-  countStatus.textContent = interactive ? '인원 확인 중' : '';
-  countStatus.toggleAttribute('data-waiting', interactive);
+  countStatus.textContent = '';
+  if (interactive) $('refreshBtn').setAttribute('aria-busy', 'true');
 
   const current = session;
   const scanAtRequest = attendanceSequence;
@@ -1657,8 +1701,7 @@ async function refreshCount(interactive = false) {
 
   } finally {
 
-    countStatus.removeAttribute('data-waiting');
-    if (countStatus.textContent === '인원 확인 중') countStatus.textContent = '';
+    $('refreshBtn').removeAttribute('aria-busy');
     refreshing = false;
 
     updateControls();
@@ -2741,7 +2784,7 @@ async function scanSuccess(value) {
   let expireAfterScan = false;
 
   message('scanStatus', '');
-  showResult(requestedModeName + ' 처리 중\n잠시만 기다려 주세요.', 'pending');
+  showResult(requestedModeName + ' 처리 중', 'pending');
 
   try {
 
@@ -2987,10 +3030,7 @@ async function endSession(reason) {
 
     showPage('loginPage');
 
-    message(
-      'loginMessage',
-      reason || '로그아웃되었습니다.'
-    );
+    message('loginMessage', '로그아웃', 'waiting');
 
     $('loginBtn').disabled = true;
 
@@ -3021,7 +3061,9 @@ async function endSession(reason) {
   } finally {
 
     loggingOut = false;
-
+    if ($('loginMessage').classList.contains('waiting')) {
+      message('loginMessage', reason || '로그아웃되었습니다.');
+    }
     $('loginBtn').disabled = !clubs.length;
 
     updateControls();

@@ -279,9 +279,9 @@ textarea {
   height: auto;
 }
 
-#refreshStateBtn[aria-busy="true"] { opacity: 1; }
-#refreshStateBtn[aria-busy="true"] svg { display: none; }
-#refreshStateBtn[aria-busy="true"]::after {
+.refreshButton[aria-busy="true"] { opacity: 1; }
+.refreshButton[aria-busy="true"] svg { display: none; }
+.refreshButton[aria-busy="true"]::after {
   content: "";
   width: 20px;
   height: 20px;
@@ -291,15 +291,28 @@ textarea {
   animation: festival-spinner-turn .72s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  #refreshStateBtn[aria-busy="true"]::after { animation: none; }
+  .refreshButton[aria-busy="true"]::after { animation: none; }
 }
 
-.qrSpinner {
-  width: 32px;
-  height: 32px;
-  border-width: 3px;
-}
 
+.loadingSpinner:not([hidden]) {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  visibility: visible;
+  animation: festival-spinner-turn .72s linear infinite;
+}
+.scanFeedback .result.pending .loadingSpinner,
+.attendanceStatus .loadingSpinner,
+.qrCover .qrSpinner:not([hidden]) { width: 32px; height: 32px; border-width: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .loadingSpinner:not([hidden]) { animation: none; }
+}
 #qrCoverText:empty { display: none; }
 
 #writeReviewBtn {
@@ -333,9 +346,10 @@ textarea {
 }
 
 .attendanceStatus[data-state="pending"] {
-  border-color: #563910;
-  background: rgb(255 248 235 / 62%);
-  color: #563910;
+  border: none;
+  padding-inline: 0;
+  text-align: center;
+  color: var(--green);
 }
 
 #currentBooth:empty {
@@ -646,7 +660,7 @@ nav {
       <h1>2026 대전노은고등학교 동아리 발표회</h1>
     </div>
     <p class="muted" id="bootMessage">
-      로그인 정보를 확인하는 중입니다.
+      <span class="loadingSpinner" role="status" aria-label="로그인 확인"></span>
     </p>
     <button id="bootRetryBtn" class="secondary" hidden>
       다시 시도
@@ -742,7 +756,7 @@ nav {
           <div id="qrCover" class="qrCover" hidden>
             <img id="qrLockImage" class="qrLockImage" src="assets/qr-heart-lock.webp"
               width="240" height="300" alt="" loading="eager" decoding="async" hidden>
-            <span id="qrSpinner" class="loadingSpinner qrSpinner" aria-hidden="true" hidden></span>
+            <span id="qrSpinner" class="loadingSpinner qrSpinner" role="status" aria-label="QR 준비" hidden></span>
             <p id="qrCoverText" role="status"></p>
             <button id="writeReviewBtn" type="button" hidden>
               후기 작성하기
@@ -786,7 +800,7 @@ nav {
 
       <div class="summary">
         <div>
-          <p class="small">방문 부스</p>
+          <p class="small">방문 횟수</p>
           <strong id="visitedCount">0</strong>
         </div>
         <div>
@@ -901,7 +915,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.40';
+const APP_VERSION = '3.41';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -978,6 +992,7 @@ const entryRealtime = window.createFestivalEntryRealtime?.({
 const EXIT_QR_PATTERN = /^exit1\.[a-f0-9]{32}\.club\d{2}\.\d{13}\.[a-f0-9]{64}$/;
 
 let selectedClub = '';
+let selectedVisit = '';
 let createOnly = false;
 let rating = 0;
 let editable = true;
@@ -1131,12 +1146,20 @@ window.addEventListener('message', event => {
 // 공통 화면 관리
 // ========================================
 
+function spinner(label) {
+  const icon = document.createElement('span');
+  icon.className = 'loadingSpinner';
+  icon.setAttribute('role', 'status');
+  icon.setAttribute('aria-label', label);
+  return icon;
+}
+
 function message(id, text, error = false, waiting = false) {
 
   const element = $(id);
-  element.textContent = text;
+  if (waiting) element.replaceChildren(spinner(text));
+  else element.textContent = text;
   element.className = 'status' + (error ? ' error' : '');
-  element.toggleAttribute('data-waiting', waiting);
 }
 
 function setBusy(value) {
@@ -1212,6 +1235,7 @@ function clearSession() {
   renderedQRToken = '';
   renderedQRSize = 0;
   selectedClub = '';
+  selectedVisit = '';
   rating = 0;
   editable = true;
 
@@ -1451,7 +1475,8 @@ async function refreshBooths() {
   if (button.disabled || !session) return;
 
   button.disabled = true;
-  message('boothMessage', '부스 현황을 불러오는 중입니다.', false, true);
+  button.setAttribute('aria-busy','true');
+  message('boothMessage', '');
 
   try {
 
@@ -1465,6 +1490,7 @@ async function refreshBooths() {
 
   } finally {
 
+    button.removeAttribute('aria-busy');
     button.disabled = false;
 
   }
@@ -1651,16 +1677,16 @@ async function refreshState() {
 // The server commits the visit, occupancy and receipt in the same transaction.
 function receiveEntry({ initial, clubId, visitId } = {}) {
   if (!canCheckScanStatus() || state.state !== 'entry_ready') return;
-  const existing = state.history.find(item => item.clubId === clubId);
-  if (!/^club\d{2}$/.test(clubId) || !/^[a-f0-9]{32}$/.test(visitId) || existing?.reviewed) {
-    // A prior review can make a return visit eligible for an exit QR immediately.
+  if (!/^club\d{2}$/.test(clubId) || !/^[a-f0-9]{32}$/.test(visitId)) {
     entryRefreshPending = initial ? 'initial' : 'live';
     stopScanStatusCheck();
     scheduleScanStatusCheck();
     return;
   }
 
-  const history = existing ? state.history : [...state.history, { clubId, reviewed: false }];
+  const prior = state.history.filter(item => item.clubId === clubId);
+  const history = state.history.map(item => item.clubId === clubId ? { ...item, repeat: true } : item);
+  history.push({ clubId, visitId, round: prior.length + 1, repeat: prior.length > 0, reviewed: false });
   const locked = {
     ...state, state: 'review_required', currentClubId: clubId, activeVisit: visitId,
     history, visitedCount: history.length, reviewRequired: true, newReviewOpen: false,
@@ -1733,13 +1759,13 @@ function renderCurrentBooth() {
   }
 
   if (pendingLabel) {
-    label = pendingLabel;
-    location = processingExit ? '잠시만 기다려 주세요.' : '';
+    location = '';
   }
 
   status.dataset.state = pendingLabel ? 'pending' : inside ? 'inside' : 'outside';
-  title.toggleAttribute('data-waiting', Boolean(pendingLabel));
-  if (title.textContent !== label) title.textContent = label;
+  if (pendingLabel) {
+    if (!title.firstElementChild) title.replaceChildren(spinner(pendingLabel));
+  } else if (title.textContent !== label) title.textContent = label;
   if (detail.textContent !== location) detail.textContent = location;
   status.hidden = false;
 }
@@ -1986,7 +2012,6 @@ function renderQR() {
           guide.textContent = exitQrView.error;
           guide.className = 'error';
         } else {
-          coverText.textContent = '퇴장 QR 준비 중';
           spinner.hidden = false;
         }
       }
@@ -2008,9 +2033,8 @@ function renderQR() {
     qr.replaceChildren();
     cover.hidden = false;
     if (qrText && qrLibraryPending) {
-      coverText.textContent = 'QR 준비 중';
       spinner.hidden = false;
-    } else if (!locked && !coverText.textContent) {
+    } else if (spinner.hidden && !locked && !coverText.textContent) {
       coverText.textContent = 'QR을 불러오지 못했습니다.';
       guide.textContent = '회전 화살표를 눌러 다시 확인해 주세요.';
     }
@@ -2091,7 +2115,7 @@ function renderHistory() {
 
     info.append(
 
-      makeText('h3', club.name || '방문 부스'),
+      makeText('h3', (club.name || '방문 부스') + (item.repeat ? ' · ' + item.round + '차 방문' : '')),
 
       makeText('p', club.boothName, 'muted'),
 
@@ -2112,7 +2136,7 @@ function renderHistory() {
     button.disabled = busy;
 
     button.addEventListener('click', () => {
-      void openReview(item.clubId);
+      void openReview(item.clubId, item.visitId);
     });
 
     row.append(info, button);
@@ -2125,7 +2149,7 @@ function renderHistory() {
 // ========================================
 
 function draftKey(clubId) {
-  return 'festival_draft_' + studentId + '_' + clubId;
+  return 'festival_draft_' + studentId + '_' + clubId + (selectedVisit ? '_' + selectedVisit : '');
 }
 
 function saveDraft() {
@@ -2275,15 +2299,15 @@ function renderReviewBooth(clubId) {
   $('reviewBoothName').textContent = club.boothName;
 }
 
-async function openReview(clubId) {
+async function openReview(clubId, visitId = state?.activeVisit) {
 
   if (busy || !state) return;
 
-  if (!state.history.some(
-    item => item.clubId === clubId
-  )) return;
+  const item = state.history.find(row => row.clubId === clubId && (!row.visitId || row.visitId === visitId));
+  if (!item) return;
 
   selectedClub = clubId;
+  selectedVisit = item.visitId || '';
   reviewReturnTab = tab === 'history' ? 'history' : 'qr';
   $('backReviewBtn').setAttribute('aria-label',
     reviewReturnTab === 'history' ? '방문 내역으로 돌아가기' : '입·퇴장 QR로 돌아가기');
@@ -2305,9 +2329,9 @@ async function openReview(clubId) {
     // Opening history always reads the stored text, including edits on other devices.
     const fresh = reviewReturnTab === 'qr' && state.state === 'review_required' &&
       state.currentClubId === clubId && state.newReviewOpen === true &&
-      state.history.some(item => item.clubId === clubId && item.reviewed === false);
+      item.reviewed === false && selectedVisit === state.activeVisit;
     const result = fresh ? { exists: false, editable: true } :
-      await api('getReview', { studentSession: session, clubId });
+      await api('getReview', { studentSession: session, clubId, visitId: selectedVisit });
 
     if (tab !== 'review') return;
 
@@ -2413,6 +2437,7 @@ async function submitReview() {
     const result = await api('submitReview', {
       studentSession: session,
       clubId: selectedClub,
+      visitId: selectedVisit,
       createOnly,
       rating,
       review
@@ -2443,6 +2468,7 @@ async function submitReview() {
     } catch (_) {}
 
     selectedClub = '';
+    selectedVisit = '';
 
     message('reviewMessage', '');
     showTab('qr');
