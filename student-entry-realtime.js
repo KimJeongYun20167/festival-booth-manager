@@ -25,18 +25,16 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitPro
   }
 
   async function connect(owner) {
-    const config = await requestAuth(owner.session);
-    if (credentials !== owner || config?.enabled !== true) return null;
-    if (!/^[a-f0-9]{64}$/.test(config.uid || '') ||
-        !/^[a-z][a-z0-9-]+$/.test(config.projectId || '') ||
-        typeof config.apiKey !== 'string' || typeof config.token !== 'string') return null;
-
-    const [appSdk, authSdk, dbSdk] = await Promise.all([
+    const [config, appSdk, authSdk, dbSdk] = await Promise.all([
+      requestAuth(owner.session),
       import(sdk + 'firebase-app.js'),
       import(sdk + 'firebase-auth.js'),
       import(sdk + 'firebase-firestore.js')
     ]);
-    if (credentials !== owner) return null;
+    if (credentials !== owner || config?.enabled !== true) return null;
+    if (!/^[a-f0-9]{64}$/.test(config.uid || '') ||
+        !/^[a-z][a-z0-9-]+$/.test(config.projectId || '') ||
+        typeof config.apiKey !== 'string' || typeof config.token !== 'string') return null;
 
     const app = appSdk.initializeApp({
       apiKey: config.apiKey,
@@ -66,7 +64,11 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitPro
 
   function fail(current) {
     if (view !== current) return;
-    current.owner.unavailable = true;
+    const owner = current.owner;
+    // Do not permanently disable realtime after a transient network or auth failure.
+    owner.failures++;
+    owner.retryAt = Date.now() + Math.min(180000, 20000 * 2 ** Math.min(owner.failures - 1, 4))
+      + Math.random() * 5000;
     detach();
     onAvailability();
   }
@@ -83,8 +85,11 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitPro
       }
       current.unsubscribe = client.listen(snapshot => {
         if (view !== current) return;
-        const ready = !snapshot.metadata.fromCache;
-        if (ready) clearTimeout(current.timeout);
+        const ready = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
+        if (ready) {
+          clearTimeout(current.timeout);
+          owner.failures = 0;
+        }
         if (current.ready !== ready) {
           current.ready = ready;
           onAvailability();
@@ -104,10 +109,10 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitPro
         const at = data?.enteredAt?.toMillis?.();
         if (!Number.isFinite(at) || !/^club\d{2}$/.test(data.clubId || '')) return;
 
-        const receipt = data.clubId + ':' + at;
+        const receipt = data.visitId || data.clubId + ':' + at;
         if (lastReceipt === receipt) return;
         lastReceipt = receipt;
-        onEntry({ initial });
+        onEntry({ initial, clubId: data.clubId, visitId: data.visitId });
       }, () => fail(current));
     }).catch(() => fail(current));
   }
@@ -117,13 +122,15 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitPro
       detach();
       return false;
     }
-    if (credentials?.session !== session) {
+    const retry = credentials?.session === session && credentials.retryAt > 0;
+    if (retry && Date.now() < credentials.retryAt) return false;
+    if (credentials?.session !== session || retry) {
+      const failures = retry ? credentials.failures : 0;
       clear();
-      const owner = { session, connection: null, client: null, unavailable: false };
+      const owner = { session, connection: null, client: null, retryAt: 0, failures };
       credentials = owner;
       owner.connection = connect(owner).catch(() => null);
     }
-    if (credentials.unavailable) return false;
     if (!view) subscribe(credentials);
     return Boolean(view?.ready);
   }

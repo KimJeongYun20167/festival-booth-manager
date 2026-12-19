@@ -279,6 +279,21 @@ textarea {
   height: auto;
 }
 
+#refreshStateBtn[aria-busy="true"] { opacity: 1; }
+#refreshStateBtn[aria-busy="true"] svg { display: none; }
+#refreshStateBtn[aria-busy="true"]::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: festival-spinner-turn .72s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  #refreshStateBtn[aria-busy="true"]::after { animation: none; }
+}
+
 .qrSpinner {
   width: 32px;
   height: 32px;
@@ -726,7 +741,7 @@ nav {
           <div id="qr"></div>
           <div id="qrCover" class="qrCover" hidden>
             <img id="qrLockImage" class="qrLockImage" src="assets/qr-heart-lock.webp"
-              width="240" height="300" alt="" loading="lazy" decoding="async" hidden>
+              width="240" height="300" alt="" loading="eager" decoding="async" hidden>
             <span id="qrSpinner" class="loadingSpinner qrSpinner" aria-hidden="true" hidden></span>
             <p id="qrCoverText" role="status"></p>
             <button id="writeReviewBtn" type="button" hidden>
@@ -882,11 +897,11 @@ nav {
 
 <iframe name="festivalEntryAuthFrame" title="입장 알림 인증" hidden></iframe>
 <script src="booth-catalog.js?v=2"></script>
-<script src="student-entry-realtime.js?v=4"></script>
+<script src="student-entry-realtime.js?v=5"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.39';
+const APP_VERSION = '3.40';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -944,15 +959,9 @@ let scanStatusTimer = null;
 let scanStatusChecks = 0;
 let entryRefreshPending = '';
 let entryConfirmationSession = '';
-let manualAttendanceStatus = '';
 const entryRealtime = window.createFestivalEntryRealtime?.({
   requestAuth: currentSession => api('studentEntryRealtime', { studentSession: currentSession }, 12000),
-  onEntry: ({ initial } = {}) => {
-    if (state?.state !== 'entry_ready') return;
-    entryRefreshPending = initial ? 'initial' : 'live';
-    stopScanStatusCheck();
-    scheduleScanStatusCheck();
-  },
+  onEntry: receiveEntry,
   onExitSignal: visit => {
     if (!state?.scanSignals || !canShowExitQr(exitQrView) || !exitQrView.text ||
         visit === exitQrView.text.split('.')[1]) return;
@@ -1198,7 +1207,6 @@ function clearSession() {
   scanStatusChecks = 0;
   entryRefreshPending = '';
   entryConfirmationSession = '';
-  manualAttendanceStatus = '';
   entryRealtime?.clear();
   closeExitQr();
   renderedQRToken = '';
@@ -1616,47 +1624,63 @@ function startApp() {
 // ========================================
 
 async function refreshState() {
-
   if (busy || !session) return;
-
+  const button = $('refreshStateBtn');
+  const currentSession = session;
+  const previousState = state;
+  button.setAttribute('aria-busy', 'true');
+  message('globalMessage', '');
   setBusy(true);
-
-  if (tab === 'qr' && state?.state === 'entry_ready') {
-    manualAttendanceStatus = '입장 상태 확인 중';
-  } else if (tab === 'qr' && state?.state === 'exit_ready') {
-    manualAttendanceStatus = '퇴장 상태 확인 중';
-  }
-  message('globalMessage', manualAttendanceStatus ? '' : '상태 확인 중', false, !manualAttendanceStatus);
-  if (manualAttendanceStatus) renderCurrentBooth();
-
   try {
-
-    const result = await api('studentState', {
-      studentSession: session
-    });
-
-    manualAttendanceStatus = '';
-    message('globalMessage', '');
-
+    const result = await api('studentState', { studentSession: currentSession }, 12000);
+    // An entry receipt can arrive while the earlier read is in flight.
+    if (session !== currentSession || state !== previousState) return;
     if (exitQrView) exitQrView.error = '';
     acceptState(result);
     saveSession();
-
   } catch (error) {
-
-    closeExitQr();
-    $('qr').replaceChildren();
-    $('qrAvailable').hidden = true;
-    $('attendanceStatus').hidden = true;
-    entryRealtime?.follow('');
-
-    handleError(error);
-
+    if (session === currentSession && state === previousState) handleError(error);
   } finally {
-
-    manualAttendanceStatus = '';
+    button.removeAttribute('aria-busy');
     setBusy(false);
+    scheduleScanStatusCheck();
+  }
+}
 
+// Only server-confirmed Firestore receipts from this session reach this callback.
+// The server commits the visit, occupancy and receipt in the same transaction.
+function receiveEntry({ initial, clubId, visitId } = {}) {
+  if (!canCheckScanStatus() || state.state !== 'entry_ready') return;
+  const existing = state.history.find(item => item.clubId === clubId);
+  if (!/^club\d{2}$/.test(clubId) || !/^[a-f0-9]{32}$/.test(visitId) || existing?.reviewed) {
+    // A prior review can make a return visit eligible for an exit QR immediately.
+    entryRefreshPending = initial ? 'initial' : 'live';
+    stopScanStatusCheck();
+    scheduleScanStatusCheck();
+    return;
+  }
+
+  const history = existing ? state.history : [...state.history, { clubId, reviewed: false }];
+  const locked = {
+    ...state, state: 'review_required', currentClubId: clubId, activeVisit: visitId,
+    history, visitedCount: history.length, reviewRequired: true, newReviewOpen: false,
+    pendingReviewCount: history.filter(item => !item.reviewed).length
+  };
+  message('globalMessage', '');
+  acceptState(locked);
+  // Do not wait for an earlier poll or manual refresh. This read started after the commit.
+  void reconcileEntry(session, locked);
+}
+
+async function reconcileEntry(currentSession, locked) {
+  try {
+    const result = await cloudRequest('studentState', { studentSession: currentSession }, 10000);
+    if (session !== currentSession || state !== locked) return;
+    acceptState(result);
+    saveSession();
+  } catch (error) {
+    if (session === currentSession && state === locked && isSessionError(error)) showExpiredLogin();
+    // On a transient failure keep the QR locked. Opening the form fetches review eligibility.
   }
 }
 
@@ -1693,7 +1717,7 @@ function renderCurrentBooth() {
   const clubId = state.currentClubId || lastExitedClubId;
   const clubName = clubId ? clubInfo(clubId).name : '';
   const processingExit = state.state === 'exit_ready' && exitProgress?.expiresAt > Date.now();
-  const pendingLabel = (processingExit ? '퇴장 처리 중' : manualAttendanceStatus) ||
+  const pendingLabel = processingExit ? '퇴장 처리 중' :
     (state.state === 'entry_ready' && session && entryConfirmationSession === session ? '입장 처리 중' : '');
   let label = '입장 대기';
   let location = '';
@@ -1805,10 +1829,13 @@ function scheduleScanStatusCheck() {
 
   // 입장 신호가 도착하면 즉시 원본을 확인한다. 긴 대기 중에는 놓친 신호에도 대비한다.
   const firstCheck = scanStatusChecks === 0;
-  const baseDelay = live ? 90000 : firstCheck ? 3500 : scanStatusChecks < 4 ? 12000 : 24000;
+  const baseDelay = live ? 90000
+    : watchEntry ? (scanStatusChecks < 6 ? 1250 : scanStatusChecks < 24 ? 2500 : 5000)
+    : firstCheck ? 3500 : scanStatusChecks < 4 ? 12000 : 24000;
+  const jitter = !live && watchEntry ? 600 : firstCheck && !live ? 2500 : 6000;
   const delay = (entryRefreshPending || exitRefreshPending) && !busy
     ? 0
-    : baseDelay + Math.random() * (firstCheck && !live ? 2500 : 6000);
+    : baseDelay + Math.random() * jitter;
   scanStatusTimer = setTimeout(() => {
     scanStatusTimer = null;
     void checkScanStatus();
@@ -1845,6 +1872,7 @@ async function checkScanStatus() {
     if (result.state === previousState.state && result.currentClubId === previousState.currentClubId &&
         (!result.activeVisit || result.activeVisit === previousState.activeVisit)) return;
 
+    message('globalMessage', '');
     acceptState(result);
   } catch (error) {
     if (session === currentSession && state === previousState && canCheckScanStatus()) {
