@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://script.google.com">
 <title>총괄 관리자 · 2026 동아리 발표회</title>
 <link rel="stylesheet" href="assets/festival-typography.css?v=4">
 <style>
@@ -563,7 +564,7 @@ async function login() {
   input.value = '';
   status('loginStatus', '로그인 확인 중', false, true);
   try {
-    const result = await gateway('operationsLogin', { code });
+    const result = await gateway('operationsLogin', { code, includeOverview: '1' });
     if (!/^[a-f0-9]{64}$/i.test(result?.session || '') ||
       !Number.isSafeInteger(result.expiresAt) || result.expiresAt <= Date.now()) {
       throw new Error('로그인 응답을 확인할 수 없습니다.');
@@ -575,7 +576,7 @@ async function login() {
     $('dashboard').hidden = false;
     $('accessStatus').textContent = '조회 전용';
     showView('overview');
-    await refresh();
+    await refresh(result.overview);
   } catch (error) {
     status('loginStatus', error.message, true);
   }
@@ -742,13 +743,13 @@ async function executeReset() {
   }
 }
 
-async function refresh() {
+async function refresh(overview = null) {
   checkExpiry();
   if (!session || pending) return;
   const currentSession = session;
   status('dashboardStatus', '운영 현황을 불러오는 중입니다.', false, true);
   try {
-    const data = await gateway('operationsSnapshot', { operationsSession: currentSession });
+    const data = overview ?? await gateway('operationsSnapshot', { operationsSession: currentSession });
     if (session !== currentSession) return;
     if (
       !Array.isArray(data?.booths) ||
@@ -960,7 +961,7 @@ $('searchForm').addEventListener('submit', event => {
   event.preventDefault();
   void searchStudent();
 });
-$('refreshButton').addEventListener('click', refresh);
+$('refreshButton').addEventListener('click', () => refresh());
 $('logoutButton').addEventListener('click', logout);
 $('resetPreviewButton').addEventListener('click', previewReset);
 $('resetForm').addEventListener('submit', event => {
