@@ -911,11 +911,11 @@ nav {
 
 <iframe name="festivalEntryAuthFrame" title="입장 알림 인증" hidden></iframe>
 <script src="booth-catalog.js?v=2"></script>
-<script src="student-entry-realtime.js?v=5"></script>
+<script src="student-entry-realtime.js?v=6"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.42';
+const APP_VERSION = '3.43';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -976,6 +976,7 @@ let entryConfirmationSession = '';
 const entryRealtime = window.createFestivalEntryRealtime?.({
   requestAuth: currentSession => api('studentEntryRealtime', { studentSession: currentSession }, 12000),
   onEntry: receiveEntry,
+  onExit: receiveExit,
   onExitSignal: visit => {
     if (!state?.scanSignals || !canShowExitQr(exitQrView) || !exitQrView.text ||
         visit === exitQrView.text.split('.')[1]) return;
@@ -1375,11 +1376,7 @@ async function loadBoothsInternal(fresh) {
   const time = new Date(checkedAt).toLocaleTimeString('ko-KR', {
     hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Seoul'
   });
-  // Show milliseconds only for successive reads in the same second.
-  const second = String(Math.floor(checkedAt / 1000));
-  const fraction = stamp.dataset.second === second ? '.' + String(checkedAt % 1000).padStart(3, '0') : '';
-  stamp.textContent = '조회 기준: ' + time + fraction;
-  stamp.dataset.second = second;
+  stamp.textContent = '조회 기준: ' + time;
 
   renderBooths();
   renderCurrentBooth();
@@ -1695,18 +1692,35 @@ function receiveEntry({ initial, clubId, visitId } = {}) {
   message('globalMessage', '');
   acceptState(locked);
   // Do not wait for an earlier poll or manual refresh. This read started after the commit.
-  void reconcileEntry(session, locked);
+  void reconcileAttendance(session, locked);
 }
 
-async function reconcileEntry(currentSession, locked) {
+function receiveExit({ clubId, visitId }) {
+  if (!state?.scanSignals || !canShowExitQr(exitQrView) ||
+      state.currentClubId !== clubId || state.activeVisit !== visitId ||
+      exitQrView.text.split('.')[1] !== visitId) return false;
+  // Only the receipt for this specific QR can close the currently visible visit.
+  const exited = {
+    ...state, state: state.pendingReviewCount ? 'pending_reviews' : 'entry_ready',
+    activeVisit: '', currentClubId: '', reviewRequired: false
+  };
+  delete exited.exitQr;
+  delete exited.newReviewOpen;
+  message('globalMessage', '');
+  acceptState(exited);
+  void reconcileAttendance(session, exited);
+  return true;
+}
+
+async function reconcileAttendance(currentSession, confirmed) {
   try {
     const result = await cloudRequest('studentState', { studentSession: currentSession }, 10000);
-    if (session !== currentSession || state !== locked) return;
+    if (session !== currentSession || state !== confirmed) return;
     acceptState(result);
     saveSession();
   } catch (error) {
-    if (session === currentSession && state === locked && isSessionError(error)) showExpiredLogin();
-    // On a transient failure keep the QR locked. Opening the form fetches review eligibility.
+    if (session === currentSession && state === confirmed && isSessionError(error)) showExpiredLogin();
+    // Keep the committed state during a temporary connection failure.
   }
 }
 
@@ -1854,11 +1868,9 @@ function scheduleScanStatusCheck() {
   if (!canCheck || scanStatusTimer !== null || pending.has('festivalScanStatusFrame')) return;
 
   // 입장 신호가 도착하면 즉시 원본을 확인한다. 긴 대기 중에는 놓친 신호에도 대비한다.
-  const firstCheck = scanStatusChecks === 0;
   const baseDelay = live ? 90000
-    : watchEntry ? (scanStatusChecks < 6 ? 1250 : scanStatusChecks < 24 ? 2500 : 5000)
-    : firstCheck ? 3500 : scanStatusChecks < 4 ? 12000 : 24000;
-  const jitter = !live && watchEntry ? 600 : firstCheck && !live ? 2500 : 6000;
+    : scanStatusChecks < 6 ? 1250 : scanStatusChecks < 24 ? 2500 : 5000;
+  const jitter = live ? 6000 : 600;
   const delay = (entryRefreshPending || exitRefreshPending) && !busy
     ? 0
     : baseDelay + Math.random() * jitter;

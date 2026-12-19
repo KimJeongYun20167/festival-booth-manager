@@ -1,6 +1,6 @@
 'use strict';
 
-window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitProgress, onExitSignal, onAvailability }) {
+window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExit, onExitProgress, onExitSignal, onAvailability }) {
   const sdk = 'https://www.gstatic.com/firebasejs/11.10.0/';
   let credentials = null;
   let view = null;
@@ -98,6 +98,16 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitPro
         const initial = !current.receivedServerSnapshot;
         current.receivedServerSnapshot = true;
         const data = snapshot.exists() ? snapshot.data() : null;
+        // A confirmed exit is written atomically with visit completion. It can
+        // also be the first snapshot after resuming or opening the exit QR.
+        if (data?.exitedVisitId) {
+          const valid = /^[a-f0-9]{32}$/.test(data.exitedVisitId) &&
+            /^club\d{2}$/.test(data.clubId) && Number.isFinite(data.exitedAt?.toMillis?.());
+          if (!valid || !onExit?.({ clubId: data.clubId, visitId: data.exitedVisitId })) {
+            onExitSignal?.('');
+          }
+          return;
+        }
         // A delete (exit) or different visit (transfer) is a hint, never proof.
         if (!data || /^[a-f0-9]{32}$/.test(data.visitId || '')) {
           onExitSignal?.(data?.visitId || '');
