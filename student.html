@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>2026 대전노은고등학교 동아리 발표회</title>
-<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://festival-api-18896020742.asia-northeast3.run.app" crossorigin>
 <script id="qrLibrary" defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <link rel="stylesheet" href="assets/festival-typography.css?v=4">
 <style>
@@ -880,21 +880,36 @@ nav {
   </div>
 </nav>
 
-<iframe id="gatewayFrame"
-  name="festivalStudentGatewayFrame"
-  title="서버 통신" hidden></iframe>
-<iframe name="festivalExitQrGatewayFrame" title="퇴장 QR 발급 통신" hidden></iframe>
-<iframe name="festivalScanStatusFrame" title="입·퇴장 상태 확인" hidden></iframe>
 <iframe name="festivalEntryAuthFrame" title="입장 알림 인증" hidden></iframe>
-<iframe name="festivalBoothGatewayFrame"
-  title="부스 현황 통신" hidden></iframe>
-
 <script src="booth-catalog.js?v=2"></script>
 <script src="student-entry-realtime.js?v=4"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.38';
+const APP_VERSION = '3.39';
+const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
+
+async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(CLOUD_API, {
+      method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ ...data, action }), signal: controller.signal
+    });
+    const reply = await response.json();
+    if (!response.ok || reply.ok !== true) {
+      throw Object.assign(new Error(reply.message || '요청을 처리하지 못했습니다.'), { confirmed: response.status < 500 });
+    }
+    return reply.data;
+  } catch (error) {
+    if (error.confirmed) throw error;
+    throw Object.assign(new Error('응답을 확인하지 못했습니다. 현재 상태를 다시 확인해 주세요.'), { code: 'GATEWAY_TIMEOUT' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 
 const API_URL =
   'https://script.google.com/macros/s/' +
@@ -980,6 +995,14 @@ function api(action, data = {}, timeoutMs = 30000, backgroundScanStatus = false)
     return Promise.reject(
       new Error('이전 요청을 처리 중입니다.')
     );
+  }
+
+  if (action !== 'studentEntryRealtime') {
+    const request = cloudRequest(action, data, timeoutMs);
+    pending.set(target, { cloud: request });
+    return request.finally(() => {
+      if (pending.get(target)?.cloud === request) pending.delete(target);
+    });
   }
 
   return new Promise((resolve, reject) => {
@@ -1077,7 +1100,7 @@ window.addEventListener('message', event => {
   if (data?.type !== 'FESTIVAL_GATEWAY_RESPONSE') return;
 
   const current = [...pending.values()].find(
-    request => request.requestId === data.requestId
+    request => !request.cloud && request.requestId === data.requestId
   );
   if (!current) return;
 
@@ -1756,7 +1779,7 @@ function refreshVisibleExitQr() {
     return;
   }
 
-  // A previous view's request can still be finishing on the same iframe.
+  // A previous view's request can still be finishing on the same channel.
   if (!pending.has('festivalExitQrGatewayFrame')) void issueExitQr(view);
 }
 

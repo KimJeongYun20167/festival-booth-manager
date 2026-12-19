@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2026 대전노은고등학교 동아리 발표회</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://festival-api-18896020742.asia-northeast3.run.app" crossorigin>
 
 <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
@@ -717,18 +717,6 @@ select:focus-visible {
 </main>
 
 
-<!-- Apps Script 서버 통신 -->
-
-<iframe
-  id="gatewayFrame"
-  name="festivalGatewayFrame"
-  title="서버 통신"
-  hidden>
-</iframe>
-
-<iframe name="festivalManagerCountFrame" title="부스 인원 조회" hidden></iframe>
-
-
 <script src="booth-catalog.js?v=3"></script>
 <script>
 'use strict';
@@ -738,15 +726,33 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.23';
+const APP_VERSION = '2.24';
 
-const API_URL =
-  'https://script.google.com/macros/s/' +
-  'AKfycbzWKKP6y-6SotsccJUOiw-Ep7ybm-' +
-  'MnQMQWogE8ZpdqH_eCfsmgI64qDYz8LxMfA8p9/exec';
+const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
-const STORAGE_KEY =
-  'festival_manager_session_v2';
+async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(CLOUD_API, {
+      method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ ...data, action }), signal: controller.signal
+    });
+    const reply = await response.json();
+    if (!response.ok || reply.ok !== true) {
+      throw Object.assign(new Error(reply.message || '요청을 처리하지 못했습니다.'), { confirmed: response.status < 500 });
+    }
+    return reply.data;
+  } catch (error) {
+    if (error.confirmed) throw error;
+    throw Object.assign(new Error('응답을 확인하지 못했습니다. 현재 상태를 다시 확인해 주세요.'), { code: 'GATEWAY_TIMEOUT' });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The manager now uses a server session verified by Cloud Run.
+const STORAGE_KEY = 'festival_manager_session_cloud_v1';
 
 const CAMERA_STORAGE_KEY =
   'festival_manager_camera_v2';
@@ -814,8 +820,8 @@ let lastSeenAt = 0;
 
 let libraryPromise = null;
 
-const mainGateway = { target: 'festivalGatewayFrame', pending: null, queue: [] };
-const countGateway = { target: 'festivalManagerCountFrame', pending: null, queue: [] };
+const mainGateway = { queue: [] };
+const countGateway = { queue: [] };
 
 
 // ========================================
@@ -912,136 +918,21 @@ function api(action, data = {}) {
 }
 
 
-function finishGatewayRequest(channel, error, data) {
-
-  const current = channel.pending;
-  channel.pending = null;
-  clearTimeout(current.timeout);
-  current.form.remove();
-  if (error) current.job.reject(error);
-  else current.job.resolve(data);
-  nextRequest(channel);
-}
-
-
-function nextRequest(channel) {
-
-  if (channel.pending || !channel.queue.length) {
-    return;
-  }
-
+async function nextRequest(channel) {
+  if (channel.pending || !channel.queue.length) return;
   const job = channel.queue.shift();
-
-  const requestId = crypto.randomUUID
-    ? crypto.randomUUID()
-    : Array.from(
-        crypto.getRandomValues(
-          new Uint8Array(16)
-        ),
-        byte => byte.toString(16)
-          .padStart(2, '0')
-      ).join('');
-
-  const form = document.createElement('form');
-
-  form.method = 'POST';
-  form.action = API_URL;
-  form.target = channel.target;
-  form.hidden = true;
-
-  const params = {
-    action: job.action,
-    requestId,
-    ...job.data
-  };
-
-  Object.entries(params).forEach(
-    ([key, value]) => {
-
-      const input =
-        document.createElement('input');
-
-      input.type = 'hidden';
-      input.name = key;
-      input.value = String(value ?? '');
-
-      form.appendChild(input);
-    }
-  );
-
-  document.body.appendChild(form);
-
-  const timeout = setTimeout(() => {
-
-    if (channel.pending?.id !== requestId) {
-      return;
-    }
-
-    finishGatewayRequest(
-      channel,
-      Object.assign(new Error('서버 응답 시간이 초과되었습니다.'), { code: 'GATEWAY_TIMEOUT' })
-    );
-
-  }, ['login', 'restore'].includes(job.action) ? AUTH_TIMEOUT_MS : API_TIMEOUT_MS);
-
-  channel.pending = {
-    id: requestId,
-    job,
-    form,
-    timeout
-  };
-
+  const controller = new AbortController();
+  channel.pending = controller;
   try {
-
-    form.submit();
-
+    const timeout = ['login', 'restore'].includes(job.action) ? AUTH_TIMEOUT_MS : API_TIMEOUT_MS;
+    job.resolve(await cloudRequest(job.action, job.data, timeout, controller));
   } catch (error) {
-
-    finishGatewayRequest(channel, error);
+    job.reject(error);
+  } finally {
+    channel.pending = null;
+    void nextRequest(channel);
   }
 }
-
-
-window.addEventListener('message', event => {
-
-  let origin;
-
-  try {
-
-    origin = new URL(event.origin);
-
-  } catch (_) {
-
-    return;
-  }
-
-  const host = origin.hostname;
-
-  const trusted =
-    origin.protocol === 'https:' &&
-    (
-      host === 'script.google.com' ||
-      host === 'script.googleusercontent.com' ||
-      host.endsWith('.googleusercontent.com')
-    );
-
-  if (!trusted) {
-    return;
-  }
-
-  const data = event.data;
-
-  if (data?.type !== 'FESTIVAL_GATEWAY_RESPONSE') return;
-
-  const channel = [mainGateway, countGateway].find(
-    candidate => candidate.pending?.id === data.requestId
-  );
-  if (!channel) return;
-
-  finishGatewayRequest(channel, data.ok ? null : new Error(data.error || '서버 오류'), data.data);
-
-});
-
 
 // ========================================
 // 5. 참여 동아리 목록
@@ -3069,7 +2960,7 @@ async function endSession(reason) {
   session = null;
 
   if (countGateway.pending) {
-    finishGatewayRequest(countGateway, new Error('인원 조회를 종료했습니다.'));
+    countGateway.pending.abort();
   }
 
   clubId = null;
