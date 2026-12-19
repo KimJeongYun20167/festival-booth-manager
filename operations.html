@@ -357,6 +357,7 @@
   title="총괄 관리자 서버 통신" hidden></iframe>
 
 <script src="booth-catalog.js"></script>
+<script src="login-limit.js?v=1"></script>
 <script>
 'use strict';
 
@@ -493,6 +494,8 @@ window.addEventListener('message', event => {
   } else {
     const error = new Error(response.error || '총괄 관리자 요청에 실패했습니다.');
     error.code = response.code;
+    error.lockUntil = response.lockUntil;
+    error.serverTime = response.serverTime;
     pending.finish(error);
   }
 });
@@ -552,6 +555,7 @@ function checkExpiry() {
 }
 
 async function login() {
+  if (window.festivalLoginTimer?.blocked()) return;
   if (session || pending || !onSite) return;
   const input = $('operationsCode');
   const code = input.value.trim().toUpperCase();
@@ -579,6 +583,7 @@ async function login() {
     await refresh(result.overview);
   } catch (error) {
     status('loginStatus', error.message, true);
+    window.festivalLoginTimer?.show(error);
   }
 }
 

@@ -755,6 +755,7 @@ select:focus-visible {
 
 
 <script src="booth-catalog.js?v=3"></script>
+<script src="login-limit.js?v=1"></script>
 <script>
 'use strict';
 
@@ -763,7 +764,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.26';
+const APP_VERSION = '2.27';
 
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
@@ -777,7 +778,7 @@ async function cloudRequest(action, data, timeoutMs, controller = new AbortContr
     });
     const reply = await response.json();
     if (!response.ok || reply.ok !== true) {
-      throw Object.assign(new Error(reply.message || '요청을 처리하지 못했습니다.'), { confirmed: response.status < 500 });
+      throw Object.assign(new Error(reply.message || '요청을 처리하지 못했습니다.'), { confirmed: response.status < 500, lockUntil: reply.lockUntil, serverTime: reply.serverTime });
     }
     return reply.data;
   } catch (error) {
@@ -1276,6 +1277,7 @@ function showManager(data) {
 // ========================================
 
 async function login() {
+  if (window.festivalLoginTimer?.blocked()) return;
 
   if (loginBusy || loggingOut) {
     return;
@@ -1369,6 +1371,7 @@ async function login() {
       errorText(error),
       'error'
     );
+    window.festivalLoginTimer?.show(error);
 
   } finally {
 

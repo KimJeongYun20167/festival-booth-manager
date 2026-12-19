@@ -912,10 +912,11 @@ nav {
 <iframe name="festivalEntryAuthFrame" title="입장 알림 인증" hidden></iframe>
 <script src="booth-catalog.js?v=2"></script>
 <script src="student-entry-realtime.js?v=6"></script>
+<script src="login-limit.js?v=1"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.43';
+const APP_VERSION = '3.44';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -928,7 +929,7 @@ async function cloudRequest(action, data, timeoutMs, controller = new AbortContr
     });
     const reply = await response.json();
     if (!response.ok || reply.ok !== true) {
-      throw Object.assign(new Error(reply.message || '요청을 처리하지 못했습니다.'), { confirmed: response.status < 500 });
+      throw Object.assign(new Error(reply.message || '요청을 처리하지 못했습니다.'), { confirmed: response.status < 500, lockUntil: reply.lockUntil, serverTime: reply.serverTime });
     }
     return reply.data;
   } catch (error) {
@@ -1520,6 +1521,7 @@ function enterStudentApp(result, token) {
 }
 
 async function login() {
+  if (window.festivalLoginTimer?.blocked()) return;
 
   if (busy) return;
 
@@ -1563,7 +1565,9 @@ async function login() {
 
   } catch (error) {
 
+    if ($('studentId').value.trim() !== id) { message('loginMessage', ''); return; }
     handleError(error, 'loginMessage');
+    window.festivalLoginTimer?.show(error);
 
   } finally {
 
