@@ -763,7 +763,7 @@ select:focus-visible {
 // 1. 기본 설정
 // ========================================
 
-const APP_VERSION = '2.25';
+const APP_VERSION = '2.26';
 
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
@@ -2066,34 +2066,64 @@ function activeCamera() {
   };
 }
 
-async function openScannerCamera(config, previousCamera) {
+async function cameraDevices() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.filter(d => d.kind === 'videoinput' && d.deviceId);
+  } catch (_) {
+    return [];
+  }
+}
+
+// html5-qrcode 2.3.8 resolves start() before the video playing event.
+// Do not evaluate isScanning or release the new stream until that event has run.
+async function waitForPreview(instance) {
+  const deadline = performance.now() + 5000;
+  while (scanner === instance && session && !document.hidden && performance.now() < deadline) {
+    if (cameraIsAlive()) return;
+    const video = $('reader').querySelector('video');
+    if (video?.error || video?.srcObject?.getVideoTracks()[0]?.readyState === 'ended') break;
+    await new Promise(resolve => setTimeout(resolve, 40));
+  }
+  throw new Error('카메라 영상을 시작하지 못했습니다.');
+}
+
+async function openScannerCamera(config, previousCamera, restoreId) {
   const requested = cameraFacing;
-  const choices = [{ selector: { facingMode: { exact: requested } }, strict: true }];
+  const others = (previousCamera?.devices || []).filter(d => d.deviceId !== previousCamera.deviceId);
+  const named = others.filter(d => facingFromLabel(d.label) === requested);
+  const unknown = others.filter(d => !facingFromLabel(d.label));
+  const choices = [
+    ...(restoreId ? [restoreId] : []),
+    ...named.map(d => d.deviceId),
+    { facingMode: { exact: requested } },
+    ...unknown.map(d => d.deviceId),
+    { facingMode: requested }
+  ];
   let lastError;
-
-  for (const { selector, strict } of choices) {
-    if (!session || document.hidden) return;
-
+  let retriedBusy = false;
+  for (const selector of choices) {
+    if (!session || document.hidden || manuallyPaused) return;
     try {
-      scanner = new Html5Qrcode('reader', {
+      const instance = new Html5Qrcode('reader', {
         formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
         verbose: false,
         experimentalFeatures: { useBarCodeDetectorIfSupported: false }
       });
-      await scanner.start(selector, config, scanSuccess, scanFailure);
-
+      scanner = instance;
+      await instance.start(selector, config, scanSuccess, scanFailure);
+      await waitForPreview(instance);
       const actual = activeCamera();
       if (!actual) throw new Error('카메라 영상이 연결되지 않았습니다.');
       if (previousCamera) {
-        const comparable = actual.deviceId && previousCamera.deviceId;
-        const wrongDirection = actual.facing && actual.facing !== requested;
-        const unverifiedPreference = typeof selector.facingMode === 'string' && !actual.facing && !comparable;
-        if (wrongDirection || (comparable && actual.deviceId === previousCamera.deviceId) ||
-            unverifiedPreference) {
+        const sameId = actual.deviceId && actual.deviceId === previousCamera.deviceId;
+        const changedFacing = actual.facing && previousCamera.facing && actual.facing !== previousCamera.facing;
+        const wrongFacing = actual.facing && actual.facing !== requested;
+        const unverified = !actual.facing && !actual.deviceId && typeof selector.facingMode === 'string';
+        if (wrongFacing || (sameId && !changedFacing) || unverified) {
           throw new Error('선택한 방향으로 카메라가 전환되지 않았습니다.');
         }
       }
-
       cameraFacing = actual.facing || requested;
       return;
     } catch (error) {
@@ -2102,22 +2132,17 @@ async function openScannerCamera(config, previousCamera) {
       const reason = (error?.name || '') + ' ' + errorText(error);
       if (/NotAllowed|PermissionDenied|permission denied|permission dismissed|SecurityError/i.test(reason) ||
           !session || document.hidden) throw error;
-
-      if (strict) {
-        const devices = await navigator.mediaDevices.enumerateDevices?.().catch(() => []) || [];
-        const device = devices.find(item => item.kind === 'videoinput' && item.deviceId &&
-          item.deviceId !== previousCamera?.deviceId && facingFromLabel(item.label) === requested);
-        if (device) choices.push({ selector: device.deviceId, strict: false });
-        // A direction preference also works on browsers that reject exact facingMode.
-        choices.push({ selector: { facingMode: requested }, strict: false });
+      if (!retriedBusy && /NotReadable|TrackStart|Could not start video source|AbortError/i.test(reason)) {
+        retriedBusy = true;
+        await new Promise(resolve => setTimeout(resolve, 250));
+        choices.push(selector);
       }
     }
   }
-
   throw lastError;
 }
 
-async function startScanner(previousCamera = null) {
+async function startScanner(previousCamera = null, restoreId = '') {
 
   if (
     manuallyPaused ||
@@ -2192,7 +2217,7 @@ async function startScanner(previousCamera = null) {
       disableFlip: false
     };
 
-    await openScannerCamera(config, previousCamera);
+    await openScannerCamera(config, previousCamera, restoreId);
 
     if (!scanner) return;
 
@@ -2261,8 +2286,9 @@ async function stopScanner(silent = false) {
 
       try {
 
-        if (instance.isScanning) {
-
+        // A stream can be allocated before the scanner starts decoding.
+        const stream = $('reader').querySelector('video')?.srcObject;
+        if ((instance.isScanning || instance.getState?.() === 2) && stream?.getVideoTracks().length) {
           await instance.stop();
         }
 
@@ -2389,14 +2415,19 @@ async function changeCamera() {
     return;
   }
 
-  const previous = cameraFacing;
   const current = session;
   const previousCamera = activeCamera();
+  const previous = previousCamera?.facing || cameraFacing;
   modeTransition = true;
   updateControls();
 
   try {
     message('scanStatus', '카메라 전환 중', 'waiting');
+    if (previousCamera) {
+      // Safari may hide device labels after the last active track is stopped.
+      previousCamera.devices = await cameraDevices();
+      if (session !== current || document.hidden) return;
+    }
     await stopScanner(true);
 
     if (session !== current || document.hidden) return;
@@ -2404,16 +2435,18 @@ async function changeCamera() {
     cameraFacing = previous === 'environment' ? 'user' : 'environment';
     await startScanner(previousCamera);
 
-    if (scanner?.isScanning) {
+    if (cameraIsAlive()) {
       saveCameraPreference();
       return;
     }
 
     cameraFacing = previous;
     if (previousCamera && session === current && !document.hidden) {
-      await startScanner();
-      if (scanner?.isScanning) {
-        message('scanStatus', '카메라를 바꿀 수 없어 기존 카메라로 돌아갔습니다.');
+      await startScanner(null, previousCamera.deviceId);
+      if (cameraIsAlive()) {
+        message('scanStatus', previousCamera.devices.length === 1
+          ? '사용 가능한 카메라가 한 대입니다.'
+          : '카메라를 바꿀 수 없어 기존 카메라로 돌아갔습니다.');
       }
     }
   } finally {

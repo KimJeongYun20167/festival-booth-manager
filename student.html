@@ -915,7 +915,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.41';
+const APP_VERSION = '3.42';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -1349,11 +1349,12 @@ function clubInfo(id) {
     { id, name: '', boothName: '' };
 }
 
-async function loadBoothsInternal() {
+async function loadBoothsInternal(fresh) {
 
-  const result = await api('boothSnapshot');
+  const result = await api('boothSnapshot', { fresh });
+  const checkedAt = Date.parse(result?.checkedAt);
 
-  if (!Array.isArray(result?.booths)) {
+  if (!Array.isArray(result?.booths) || !Number.isFinite(checkedAt)) {
     throw new Error('부스 현황 응답 오류');
   }
 
@@ -1370,16 +1371,15 @@ async function loadBoothsInternal() {
 
   lastBoothCheck = Date.now();
 
-  $('boothUpdated').textContent =
-    '조회 기준: ' +
-    new Date(result.checkedAt).toLocaleTimeString(
-      'ko-KR',
-      {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      }
-    );
+  const stamp = $('boothUpdated');
+  const time = new Date(checkedAt).toLocaleTimeString('ko-KR', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Seoul'
+  });
+  // Show milliseconds only for successive reads in the same second.
+  const second = String(Math.floor(checkedAt / 1000));
+  const fraction = stamp.dataset.second === second ? '.' + String(checkedAt % 1000).padStart(3, '0') : '';
+  stamp.textContent = '조회 기준: ' + time + fraction;
+  stamp.dataset.second = second;
 
   renderBooths();
   renderCurrentBooth();
@@ -1469,7 +1469,7 @@ function renderBooths() {
   }
 }
 
-async function refreshBooths() {
+async function refreshBooths(fresh = false) {
 
   const button = $('refreshBoothsBtn');
   if (button.disabled || !session) return;
@@ -1480,7 +1480,7 @@ async function refreshBooths() {
 
   try {
 
-    await loadBoothsInternal();
+    await loadBoothsInternal(fresh);
 
     message('boothMessage', '');
 
@@ -2617,7 +2617,7 @@ $('refreshStateBtn').addEventListener(
 );
 
 $('refreshBoothsBtn').addEventListener(
-  'click', refreshBooths
+  'click', () => refreshBooths(true)
 );
 
 $('submitReviewBtn').addEventListener(
