@@ -916,7 +916,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.44';
+const APP_VERSION = '3.45';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -998,6 +998,25 @@ let selectedVisit = '';
 let createOnly = false;
 let rating = 0;
 let editable = true;
+let editTimer, savedReview=null;
+function lockSavedReview(){
+  if(tab!=='review' || !savedReview || createOnly || !editable)return;
+  if(busy)return;
+  editable=false;
+  rating=savedReview.rating;
+  $('reviewText').value=savedReview.review;
+  $('submitReviewBtn').hidden=true;
+  renderStars();
+  updateReviewControls();
+  message('reviewMessage','후기 수정이 마감되어 저장된 내용을 표시합니다.');
+}
+function watchEditDeadline(){
+  clearTimeout(editTimer);
+  if(tab!=='review'||!savedReview?.editUntil||!editable)return;
+  const remaining=savedReview.editUntil-Date.now()-savedReview.offset;
+  if(remaining<=0)lockSavedReview();
+  else editTimer=setTimeout(watchEditDeadline,Math.min(remaining,2147483647));
+}
 let reviewReturnTab = 'qr';
 
 let lastStateCheck = 0;
@@ -1187,6 +1206,7 @@ function setBusy(value) {
   });
 
   updateReviewControls();
+  if (!busy) watchEditDeadline();
   if (!busy && (entryRefreshPending || exitRefreshPending)) {
     stopScanStatusCheck();
     scheduleScanStatusCheck();
@@ -1222,6 +1242,8 @@ function saveSession() {
 }
 
 function clearSession() {
+  clearTimeout(editTimer);
+  savedReview=null;
 
   session = '';
   resumeSession = null;
@@ -2353,6 +2375,8 @@ async function openReview(clubId, visitId = state?.activeVisit) {
 
     createOnly = !result.exists;
     editable = result.editable === true;
+    savedReview=result.exists?{rating:Number(result.rating),review:String(result.review||''),
+      editUntil:result.editUntil,offset:(result.serverTime||Date.now())-Date.now()}:null;
 
     rating = result.exists
       ? Number(result.rating)
@@ -2430,6 +2454,7 @@ async function openReview(clubId, visitId = state?.activeVisit) {
 
 async function submitReview() {
 
+  watchEditDeadline();
   if (busy || !selectedClub || !editable) return;
 
   const review = $('reviewText').value.trim();
@@ -2493,6 +2518,10 @@ async function submitReview() {
 
   } catch (error) {
 
+    if (savedReview && error.message==='후기 수정 기간이 종료되었습니다.') {
+      savedReview.editUntil=1;
+      savedReview.offset=0;
+    }
     if (state) delete state.newReviewOpen;
     handleError(error, 'reviewMessage');
 
@@ -2508,6 +2537,8 @@ async function submitReview() {
 // ========================================
 
 function showTab(next) {
+  clearTimeout(editTimer);
+  savedReview=null;
 
   clearTimeout(exitQrTimer);
   stopScanStatusCheck();
@@ -2713,6 +2744,7 @@ document.addEventListener('visibilitychange', () => {
 
   clearTimeout(exitQrTimer);
   stopScanStatusCheck();
+  if(!document.hidden)watchEditDeadline();
   if (document.hidden) entryRealtime?.follow('');
   if (!document.hidden && tab === 'qr') {
     renderQR();

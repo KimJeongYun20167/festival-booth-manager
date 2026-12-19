@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://festival-api-18896020742.asia-northeast3.run.app">
 <title>총괄 관리자 · 2026 동아리 발표회</title>
 <link rel="stylesheet" href="assets/festival-typography.css?v=4">
 <style>
@@ -67,7 +68,12 @@
   }
 
   .intro { padding: 38px 0 24px; }
-  .views { display: flex; gap: 26px; border-bottom: 1px solid var(--line); }
+  .views { display: flex; gap: clamp(12px,3vw,26px); overflow-x:auto; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  #editing .panel { max-width: 620px; }
+  #editSummary { margin: 12px 0 5px; font-weight: 700; font-variant-numeric:tabular-nums; }
+  #editing .searchForm { margin-top: 20px; border-top:1px solid var(--line); padding-top:16px; }
+  #editing .searchForm label { flex-basis:160px; }
+  #editSummary[data-closed="true"] { color:var(--red); }
   .resetCounts { margin-top: 14px; }
 
   .viewButton {
@@ -171,6 +177,7 @@
   }
 
   @media (max-width: 520px) {
+    .views { justify-content:space-between; font-size:clamp(13px,3.75vw,17px); gap:4px; }
     .masthead .wrap { min-height: 65px; }
     .event { display: block; margin-left: 0; }
     .intro { padding-top: 27px; }
@@ -230,6 +237,7 @@
   <nav class="views" aria-label="총괄 관리자 메뉴">
     <button class="viewButton" type="button" aria-pressed="true" aria-controls="overview">운영 현황</button>
     <button class="viewButton" type="button" aria-pressed="false" aria-controls="students">학생 조회</button>
+    <button class="viewButton" type="button" aria-pressed="false" aria-controls="editing">후기 설정</button>
     <button class="viewButton" type="button" aria-pressed="false" aria-controls="reset">행사 전 정리</button>
   </nav>
 
@@ -319,6 +327,22 @@
     </section>
   </section>
 
+  <section id="editing" class="view" aria-labelledby="editHeading" hidden>
+    <div class="panel searchPanel">
+      <h2 id="editHeading">후기 수정 마감</h2>
+      <p id="editSummary" class="low" role="status"></p>
+      <p class="updated">마감 후에도 저장된 후기는 볼 수 있습니다. 처음 쓰는 후기는 재방문을 포함해 제출할 수 있으며 퇴장 QR도 발급됩니다.</p>
+      <form class="searchForm" id="editForm">
+        <label>12월 24일 (한국 시간)
+          <input type="time" id="editTime" step="60" required disabled>
+        </label>
+        <button class="primary" id="saveEdit" type="submit" disabled>저장</button>
+        <button class="secondary" id="reloadEdit" type="button">다시 조회</button>
+      </form>
+      <p class="searchStatus" id="editStatus" role="status"></p>
+    </div>
+  </section>
+
   <section id="reset" class="view" aria-labelledby="resetHeading" hidden>
     <div class="panel searchPanel">
       <h2 id="resetHeading">초기화 사전 확인</h2>
@@ -396,6 +420,86 @@ let boothNames = new Map();
 let resetTicket = '';
 let resetJob = null;
 let resetBusy = false;
+let readAccess = null;
+let editUntil = 0, editClockOffset = 0, editTimer;
+let fastRead = null;
+const readURL = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
+
+function displayDeadline(){
+  clearTimeout(editTimer);
+  if(!editUntil) { $('editSummary').textContent=''; return; }
+  const left=editUntil-(Date.now()+editClockOffset);
+  $('editSummary').dataset.closed=String(left<=0);
+  $('editSummary').textContent=(left>0?'수정 가능 · ':'수정 마감 · ')+
+    '2026년 12월 24일 '+asKst(editUntil)+(left>0?' 마감':' 종료');
+  if(left>0) editTimer=setTimeout(displayDeadline,Math.min(left,2147483647));
+}
+function asKst(ms){ return new Date(ms+9*3600000).toISOString().slice(11,16); }
+function applyDeadline(data){
+  if(!Number.isSafeInteger(data?.editUntil) || !Number.isSafeInteger(data.serverTime))
+    throw new Error('마감 시각을 확인하지 못했습니다.');
+  editUntil=data.editUntil;
+  editClockOffset=data.serverTime-Date.now();
+  $('editTime').value=asKst(editUntil);
+  displayDeadline();
+  updateControls();
+}
+async function reviewSetting(save=false){
+  checkExpiry();
+  if(!session || pending || fastRead || (save && !editUntil))return;
+  const current=session, time=$('editTime').value;
+  if(save){
+    if(time===asKst(editUntil))return;
+    const next=Date.parse('2026-12-24T'+time+':00+09:00');
+    if(!Number.isSafeInteger(next))return;
+    const now=Date.now()+editClockOffset;
+    if((next<=now || editUntil<=now) && !window.confirm(next<=now?
+      '저장하면 즉시 후기 수정이 마감됩니다. 저장할까요?':'후기 수정을 '+time+'까지 다시 허용할까요?'))return;
+  }
+  status('editStatus',save?'마감 시각 저장 중':'마감 시각 확인 중',false,true);
+  try{
+    const result=await gateway(save?'operationsSaveReviewEditing':'operationsReviewEditing',
+      {operationsSession:current,time,expected:editUntil});
+    if(session!==current)return;
+    applyDeadline(result);
+    status('editStatus',save?'마감 시각을 저장했습니다.':'');
+  }catch(error){
+    if(session===current)showRequestError('editStatus',error);
+  }
+}
+
+// Only these two reads go to Cloud Run. Keep reset, settings, and login on Apps Script.
+async function readOperations(action,params){
+  const current=session;
+  if(readAccess && readAccess.expiresAt<=Date.now()+5000){
+    try{
+      const renewed=await gateway('operationsReadGrant',{operationsSession:current});
+      if(session===current)readAccess=renewed;
+    }
+    catch(e){if(e.code==='OPERATIONS_SESSION') throw e;readAccess=null;}
+    if(current!==session)throw new Error('로그인이 종료되었습니다.');
+  }
+  if(/^[a-f0-9]{64}$/.test(readAccess?.grant||'')){
+    const controller=new AbortController();
+    fastRead=controller;
+    updateControls();
+    const timer=setTimeout(()=>controller.abort(),6500);
+    try{
+      const res=await fetch(readURL,{method:'POST',headers:{'Content-Type':'application/json'},
+        signal:controller.signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
+        body:JSON.stringify({action,grant:readAccess.grant,studentId:params.studentId})});
+      const result=await res.json();
+      if(res.ok && result.ok)return result.data;
+      if(res.status===400 && session===current)readAccess=null;
+    }catch(_){ /* Retry this read through the authenticated gateway. */ }
+    finally{
+      clearTimeout(timer);
+      if(fastRead===controller){fastRead=null;updateControls();}
+    }
+  }
+  if(session!==current)throw new Error('로그인이 종료되었습니다.');
+  return gateway(action,params);
+}
 
 function status(id, text, error = false, waiting = false) {
   const node = $(id);
@@ -406,10 +510,14 @@ function status(id, text, error = false, waiting = false) {
 
 function updateControls() {
   $('loginButton').disabled = !onSite || Boolean(pending);
-  $('refreshButton').disabled = Boolean(pending);
-  $('searchButton').disabled = Boolean(pending);
-  $('resetPreviewButton').disabled = Boolean(pending) || resetBusy;
-  $('resetRunButton').disabled = Boolean(pending) || resetBusy;
+  const waiting=Boolean(pending || fastRead || resetBusy);
+  $('refreshButton').disabled=waiting;
+  $('reloadEdit').disabled=waiting;
+  $('editTime').disabled=waiting || !editUntil;
+  $('saveEdit').disabled=waiting || !editUntil || $('editTime').value===asKst(editUntil);
+  $('searchButton').disabled = waiting;
+  $('resetPreviewButton').disabled = waiting;
+  $('resetRunButton').disabled = waiting;
 }
 
 function gateway(action, params = {}) {
@@ -520,6 +628,13 @@ function clearStudent() {
 
 function resetSession(message = '', error = false) {
   session = '';
+  fastRead?.abort();
+  fastRead=null;
+  readAccess=null;
+  editUntil=0;
+  displayDeadline();
+  $('editTime').value='';
+  status('editStatus','');
   expiresAt = 0;
   clearTimeout(expiryTimer);
   if (pending) pending.finish(new Error('요청이 종료되었습니다.'));
@@ -568,17 +683,18 @@ async function login() {
   input.value = '';
   status('loginStatus', '로그인 확인 중', false, true);
   try {
-    const result = await gateway('operationsLogin', { code, includeOverview: '1' });
+    const result = await gateway('operationsLogin', { code, includeOverview: '1', fastRead: '1' });
     if (!/^[a-f0-9]{64}$/i.test(result?.session || '') ||
       !Number.isSafeInteger(result.expiresAt) || result.expiresAt <= Date.now()) {
       throw new Error('로그인 응답을 확인할 수 없습니다.');
     }
+    readAccess=result.readAccess || null;
     session = result.session;
     expiresAt = result.expiresAt;
     expiryTimer = setTimeout(checkExpiry, expiresAt - Date.now());
     $('loginPanel').hidden = true;
     $('dashboard').hidden = false;
-    $('accessStatus').textContent = '조회 전용';
+    $('accessStatus').textContent = '총괄 관리자';
     showView('overview');
     await refresh(result.overview);
   } catch (error) {
@@ -750,11 +866,11 @@ async function executeReset() {
 
 async function refresh(overview = null) {
   checkExpiry();
-  if (!session || pending) return;
+  if (!session || pending || fastRead) return;
   const currentSession = session;
   status('dashboardStatus', '운영 현황을 불러오는 중입니다.', false, true);
   try {
-    const data = overview ?? await gateway('operationsSnapshot', { operationsSession: currentSession });
+    const data = overview ?? await readOperations('operationsSnapshot', { operationsSession: currentSession });
     if (session !== currentSession) return;
     if (
       !Array.isArray(data?.booths) ||
@@ -767,6 +883,10 @@ async function refresh(overview = null) {
       !validCount(data.pendingCount) || !validDate(data.checkedAt)
     ) throw new Error('운영 현황 응답을 확인할 수 없습니다.');
 
+    if(data.editUntil && (!editUntil || $('editing').hidden)) {
+      applyDeadline(data);
+      status('editStatus','');
+    }
     const catalog = data.booths.map(booth => window.festivalBoothDetails?.(booth) ?? booth);
     boothNames = new Map(catalog.map(booth => [booth.id, booth.name]));
     booths = catalog.filter(booth => !window.festivalBoothExcluded?.(booth));
@@ -907,7 +1027,7 @@ function renderStudent(student) {
 
 async function searchStudent() {
   checkExpiry();
-  if (!session || pending) return;
+  if (!session || pending || fastRead) return;
   const input = $('studentId');
   const studentId = input.value.trim();
   const valid = /^\d{5}$/.test(studentId);
@@ -921,7 +1041,7 @@ async function searchStudent() {
   const currentSession = session;
   status('searchStatus', '학생 기록을 조회 중입니다.', false, true);
   try {
-    const student = await gateway('operationsStudent', { operationsSession: currentSession, studentId });
+    const student = await readOperations('operationsStudent', { operationsSession: currentSession, studentId });
     if (session !== currentSession || input.value.trim() !== studentId) return;
     if (student?.found === false) {
       status('searchStatus', '해당 학번을 찾을 수 없습니다.');
@@ -948,7 +1068,11 @@ async function searchStudent() {
 }
 
 for (const button of document.querySelectorAll('.viewButton')) {
-  button.addEventListener('click', () => showView(button.getAttribute('aria-controls')));
+  button.addEventListener('click', () => {
+    const id=button.getAttribute('aria-controls');
+    showView(id);
+    if(id==='editing' && !editUntil)void reviewSetting();
+  });
 }
 $('boothFilter').addEventListener('change', renderBooths);
 $('boothOrder').addEventListener('change', renderBooths);
@@ -966,7 +1090,10 @@ $('searchForm').addEventListener('submit', event => {
   event.preventDefault();
   void searchStudent();
 });
-$('refreshButton').addEventListener('click', () => refresh());
+$('editTime').addEventListener('input', updateControls);
+$('editForm').addEventListener('submit', event => {event.preventDefault();void reviewSetting(true);});
+$('reloadEdit').addEventListener('click', () => reviewSetting());
+$('refreshButton').addEventListener('click', () => $('editing').hidden?refresh():reviewSetting());
 $('logoutButton').addEventListener('click', logout);
 $('resetPreviewButton').addEventListener('click', previewReset);
 $('resetForm').addEventListener('submit', event => {
@@ -974,7 +1101,7 @@ $('resetForm').addEventListener('submit', event => {
   void executeReset();
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) checkExpiry();
+  if (!document.hidden) {checkExpiry();displayDeadline();}
 });
 window.addEventListener('pageshow', checkExpiry);
 
