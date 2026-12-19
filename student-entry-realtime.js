@@ -1,6 +1,6 @@
 'use strict';
 
-window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitProgress, onAvailability }) {
+window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitProgress, onExitSignal, onAvailability }) {
   const sdk = 'https://www.gstatic.com/firebasejs/11.10.0/';
   let credentials = null;
   let view = null;
@@ -93,6 +93,10 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitPro
         const initial = !current.receivedServerSnapshot;
         current.receivedServerSnapshot = true;
         const data = snapshot.exists() ? snapshot.data() : null;
+        // A delete (exit) or different visit (transfer) is a hint, never proof.
+        if (!data || /^[a-f0-9]{32}$/.test(data.visitId || '')) {
+          onExitSignal?.(data?.visitId || '');
+        }
         const exit = data?.exitProgress;
         const expiresAt = exit?.expiresAt?.toMillis?.();
         const validExit = /^[a-f0-9]{32}$/i.test(exit?.visitId || '') && Number.isFinite(expiresAt);
@@ -124,5 +128,5 @@ window.createFestivalEntryRealtime = function ({ requestAuth, onEntry, onExitPro
     return Boolean(view?.ready);
   }
 
-  return { follow, clear, fallback: () => { if (view) fail(view); } };
+  return { follow, clear, supportsExitSignal: true, fallback: () => { if (view) fail(view); } };
 };
