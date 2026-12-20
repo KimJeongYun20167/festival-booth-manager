@@ -916,7 +916,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.45';
+const APP_VERSION = '3.46';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -1624,7 +1624,7 @@ function initialize() {
   }
 
   resumeSession = saved;
-  $('resumeStudentId').textContent = saved.studentId[0] + '**' + saved.studentId.slice(-2);
+  $('resumeStudentId').textContent = saved.studentId;
   message('resumeMessage', '');
   showPage('resumePage');
 }
