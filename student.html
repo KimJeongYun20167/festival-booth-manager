@@ -922,7 +922,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.47';
+const APP_VERSION = '3.48';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -1551,12 +1551,12 @@ function enterStudentApp(result, token) {
 }
 
 // Start a local countdown only after the server rejects an early login.
-let openingSchedule=null, openingOffset=0, openingTimer;
+let waitingStudent=null, openingSchedule=null, openingOffset=0, openingTimer;
 function renderOpening() {
   clearTimeout(openingTimer);
   const id=$('studentId').value.trim(), s=openingSchedule;
   const key=id[0]==='1'?'first':'second';
-  const left=!$('loginPage').hidden && /^[12]\d{4}$/.test(id) && s?.enabled && s.eventDay
+  const left=id===waitingStudent && !$('loginPage').hidden && /^[12]\d{4}$/.test(id) && s?.enabled && s.eventDay
     ? s[key+'At']-(Date.now()+openingOffset) : 0;
   const waiting=left>0;
   $('loginBtn').disabled=busy || waiting;
@@ -1636,6 +1636,7 @@ async function login() {
     if ($('studentId').value.trim() !== id) { message('loginMessage', ''); return; }
     if(error.schedule){
       message('loginMessage','');
+      waitingStudent=id;
       applyOpening(error.schedule);
       return;
     }
