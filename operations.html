@@ -268,7 +268,6 @@
           <input id="boothSearch" type="search" aria-label="동아리, 부스 또는 장소 검색" placeholder="동아리·부스·장소 검색" autocomplete="off">
           <select id="boothFilter" aria-label="부스 혼잡도 필터">
             <option value="all">전체 혼잡도</option>
-            <option value="full">기준 인원 이상</option>
             <option value="high">혼잡</option>
             <option value="medium">보통</option>
             <option value="low">여유</option>
@@ -296,7 +295,7 @@
       <aside class="panel distribution" aria-labelledby="distributionHeading">
         <h2 id="distributionHeading">혼잡도 분포</h2>
         <ul class="distributionList" id="distributionList"></ul>
-        <p class="scale">부스별 정원 20명 · 여유 0~9명, 보통 10~15명, 혼잡 16명 이상</p>
+        <p class="scale" id="boothScale"></p>
       </aside>
     </div>
   </section>
@@ -410,7 +409,7 @@
 <iframe id="operationsGatewayFrame" name="festivalOperationsGatewayFrame"
   title="총관리자 서버 통신" hidden></iframe>
 
-<script src="booth-catalog.js"></script>
+<script src="booth-catalog.js?v=4"></script>
 <script src="login-limit.js?v=1"></script>
 <script>
 'use strict';
@@ -420,14 +419,16 @@ const API_URL =
   'https://script.google.com/macros/s/' +
   'AKfycbzWKKP6y-6SotsccJUOiw-Ep7ybm-' +
   'MnQMQWogE8ZpdqH_eCfsmgI64qDYz8LxMfA8p9/exec';
-const BOOTH_CAPACITY = window.festivalBoothCapacity ?? 14;
+const BOOTH_CAPACITY = window.festivalBoothCapacity ?? 12;
+const mediumStart = Math.ceil(BOOTH_CAPACITY / 2);
 const levels = [
-  { key: 'high', label: '혼잡', minimum: 0.8 },
-  { key: 'medium', label: '보통', minimum: 0.5 },
+  { key: 'high', label: '혼잡', minimum: BOOTH_CAPACITY },
+  { key: 'medium', label: '보통', minimum: mediumStart },
   { key: 'low', label: '여유', minimum: 0 }
 ];
 
 const $ = id => document.getElementById(id);
+$('boothScale').textContent = `부스별 정원 ${BOOTH_CAPACITY}명 · 여유 0~${mediumStart - 1}명, 보통 ${mediumStart}~${BOOTH_CAPACITY - 1}명, 혼잡 ${BOOTH_CAPACITY}명 이상`;
 const frame = $('operationsGatewayFrame');
 const onSite = location.origin === SITE_ORIGIN;
 const number = new Intl.NumberFormat('ko-KR');
@@ -991,7 +992,7 @@ function element(tag, content = '', className = '') {
 }
 
 function occupancyLevel(count) {
-  return levels.find(level => count / BOOTH_CAPACITY >= level.minimum);
+  return levels.find(level => count >= level.minimum);
 }
 
 function renderDistribution() {
@@ -1032,9 +1033,7 @@ function renderBooths() {
   const filter = $('boothFilter').value;
   const order = $('boothOrder').value;
   const visibleBooths = booths.filter(booth => {
-    const matchesCapacity = filter === 'full'
-      ? booth.currentCount >= BOOTH_CAPACITY
-      : filter === 'all' || occupancyLevel(booth.currentCount).key === filter;
+    const matchesCapacity = filter === 'all' || occupancyLevel(booth.currentCount).key === filter;
     return matchesCapacity && [booth.id, booth.name, booth.boothName, booth.location || ''].some(
       value => value.normalize().toLocaleLowerCase('ko').includes(query)
     );

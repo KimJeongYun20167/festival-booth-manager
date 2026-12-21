@@ -43,7 +43,7 @@
 
   const excluded = new Set(['미토피아', 'EPC']);
 
-  window.festivalBoothCapacity = 14;
+  window.festivalBoothCapacity = 12;
   window.festivalBoothInfo = id => byId.get(id);
   window.festivalBooths = () => Array.from(byId.values());
   window.festivalBoothExcluded = booth => excluded.has(normalize(booth?.name));

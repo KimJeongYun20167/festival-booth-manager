@@ -916,12 +916,12 @@ nav {
 </nav>
 
 <iframe name="festivalEntryAuthFrame" title="입장 알림 인증" hidden></iframe>
-<script src="booth-catalog.js?v=2"></script>
+<script src="booth-catalog.js?v=4"></script>
 <script src="student-entry-realtime.js?v=6"></script>
 <script>
 'use strict';
 
-const APP_VERSION = '3.50';
+const APP_VERSION = '3.51';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -952,7 +952,7 @@ const API_URL =
   'MnQMQWogE8ZpdqH_eCfsmgI64qDYz8LxMfA8p9/exec';
 
 const STORAGE_KEY = 'festival_student_session_v3';
-const BOOTH_CAPACITY = window.festivalBoothCapacity ?? 14;
+const BOOTH_CAPACITY = window.festivalBoothCapacity ?? 12;
 
 const $ = id => document.getElementById(id);
 
@@ -1432,7 +1432,7 @@ function renderBoothOccupancy(currentCount) {
   let level = 'unknown';
   let label = '인원 미확인';
 
-  if (occupancyRate >= 0.8) {
+  if (occupancyRate >= 1) {
     level = 'high';
     label = '혼잡';
   } else if (occupancyRate >= 0.5) {
