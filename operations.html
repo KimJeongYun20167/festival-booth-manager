@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://festival-api-18896020742.asia-northeast3.run.app">
-<title>총괄 관리자 · 2026 동아리 발표회</title>
+<title>총관리자 페이지 · 2026 동아리 발표회</title>
 <link rel="stylesheet" href="assets/festival-typography.css?v=4">
 <style>
   :root {
@@ -69,13 +69,17 @@
 
   .intro { padding: 38px 0 24px; }
   .views { display: flex; gap: clamp(12px,3vw,26px); overflow-x:auto; white-space: nowrap; border-bottom: 1px solid var(--line); }
-  #editing .panel { max-width: 620px; }
+  #opening .panel, #editing .panel { max-width: 620px; }
   #editSummary { margin: 12px 0 5px; font-weight: 700; font-variant-numeric:tabular-nums; }
-  #editing .searchForm { margin-top: 20px; border-top:1px solid var(--line); padding-top:16px; }
+  #opening .searchForm, #editing .searchForm { margin-top: 20px; border-top:1px solid var(--line); padding-top:16px; }
   #editing .searchForm label { flex-basis:160px; }
   #editSummary[data-closed="true"] { color:var(--red); }
   .resetCounts { margin-top: 14px; }
 
+  #opening .searchForm label { flex: 1 1 110px; min-width:0; }
+  #opening input { min-width:0; }
+  #opening .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+  #openingSummary { margin-bottom:8px; font-weight:650; }
   .viewButton {
     min-height: 48px;
     padding: 0 2px;
@@ -177,7 +181,9 @@
   }
 
   @media (max-width: 520px) {
-    .views { justify-content:space-between; font-size:clamp(13px,3.75vw,17px); gap:4px; }
+    .views { justify-content:space-between; font-size:clamp(12px,3.54vw,17px); gap:2px; }
+    .viewButton { padding:0; letter-spacing:-.04em; }
+    .viewButton .optional { display:none; }
     .masthead .wrap { min-height: 65px; }
     .event { display: block; margin-left: 0; }
     .intro { padding-top: 27px; }
@@ -207,11 +213,11 @@
 </header>
 
 <main class="wrap">
-  <div class="intro"><h1>총괄 관리자</h1></div>
+  <div class="intro"><h1>총관리자 페이지</h1></div>
   <section class="panel searchPanel loginPanel" id="loginPanel" aria-labelledby="loginHeading">
-    <h2 id="loginHeading">총괄 관리자 로그인</h2>
+    <h2 id="loginHeading">총관리자 로그인</h2>
     <form class="searchForm" id="loginForm" novalidate>
-      <label for="operationsCode">총괄 전용 코드
+      <label for="operationsCode">총관리자 전용 코드
         <input id="operationsCode" type="password" maxlength="16" placeholder="16자리 코드" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="loginStatus">
       </label>
       <button class="primary" id="loginButton" type="submit">로그인</button>
@@ -234,11 +240,12 @@
     </div>
   </div>
   <p class="searchStatus" id="dashboardStatus" role="status"></p>
-  <nav class="views" aria-label="총괄 관리자 메뉴">
+  <nav class="views" aria-label="총관리자 메뉴">
     <button class="viewButton" type="button" aria-pressed="true" aria-controls="overview">운영 현황</button>
     <button class="viewButton" type="button" aria-pressed="false" aria-controls="students">학생 조회</button>
+    <button class="viewButton" type="button" aria-pressed="false" aria-controls="opening">로그인 설정</button>
     <button class="viewButton" type="button" aria-pressed="false" aria-controls="editing">후기 설정</button>
-    <button class="viewButton" type="button" aria-pressed="false" aria-controls="reset">행사 전 정리</button>
+    <button class="viewButton" type="button" aria-pressed="false" aria-controls="reset">행사<span class="optional"> 전</span> 정리</button>
   </nav>
 
   <section id="overview" class="view" aria-label="운영 현황">
@@ -327,6 +334,24 @@
     </section>
   </section>
 
+  <section id="opening" class="view" aria-labelledby="openingHeading" hidden>
+    <div class="panel searchPanel">
+      <h2 id="openingHeading">학년별 로그인 시작 시각</h2>
+      <p id="openingSummary" class="low" role="status"></p>
+      <p class="updated">2026년 12월 24일 하루만 적용됩니다. 각 학년은 시작 시각부터 계속 로그인할 수 있습니다. 저장된 로그인과 관리자 접속은 그대로 유지됩니다.</p>
+      <form class="searchForm" id="openingForm">
+        <label>1학년 (한국 시간)<input id="firstTime" type="time" step="60" required disabled></label>
+        <label>2학년 (한국 시간)<input id="secondTime" type="time" step="60" required disabled></label>
+        <button class="primary" id="saveOpening" type="submit" disabled>저장</button>
+      </form>
+      <div class="actions">
+        <button class="secondary" id="releaseOpening" type="button" disabled>전 학년 즉시 허용</button>
+        <button class="secondary" id="reloadOpening" type="button">다시 조회</button>
+      </div>
+      <p class="searchStatus" id="openingStatus" role="status"></p>
+    </div>
+  </section>
+
   <section id="editing" class="view" aria-labelledby="editHeading" hidden>
     <div class="panel searchPanel">
       <h2 id="editHeading">후기 수정 마감</h2>
@@ -378,7 +403,7 @@
 </main>
 
 <iframe id="operationsGatewayFrame" name="festivalOperationsGatewayFrame"
-  title="총괄 관리자 서버 통신" hidden></iframe>
+  title="총관리자 서버 통신" hidden></iframe>
 
 <script src="booth-catalog.js"></script>
 <script src="login-limit.js?v=1"></script>
@@ -421,6 +446,36 @@ let resetTicket = '';
 let resetJob = null;
 let resetBusy = false;
 let readAccess = null;
+let opening=null;
+async function loginSetting(mode='read') {
+  checkExpiry();
+  if(!session || pending || fastRead || resetBusy || (mode!=='read' && !opening))return;
+  const current=session, save=mode!=='read', release=mode==='release';
+  const first=release?opening.first:$('firstTime').value;
+  const second=release?opening.second:$('secondTime').value;
+  if(save && !window.confirm(release?'학년별 시간 제한을 해제하고 전 학년 로그인을 허용할까요?':
+    '12월 24일 로그인 시작 시각을 1학년 '+first+', 2학년 '+second+'로 적용할까요?'))return;
+  status('openingStatus',save?'저장 중':'확인 중',false,true);
+  try {
+    const data=await gateway(save?'operationsSaveLoginSchedule':'operationsLoginSchedule',
+      {operationsSession:current,first,second,expected:opening?.revision??0,enabled:release?'0':'1'});
+    if(current!==session)return;
+    if(!Number.isSafeInteger(data?.revision)||typeof data.enabled!=='boolean'||
+      ![data.first,data.second].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw new Error('시작 시각을 다시 조회해 주세요.');
+    opening=data;
+    $('firstTime').value=data.first;
+    $('secondTime').value=data.second;
+    $('openingSummary').textContent=data.enabled?'1학년 '+data.first+'부터 · 2학년 '+data.second+'부터':'시간 제한 해제 · 전 학년 로그인 가능';
+    status('openingStatus',save?'로그인 설정을 저장했습니다.':'');
+  } catch(error) {
+    if(current===session) {
+      opening=null;
+      $('openingSummary').textContent='';
+      showRequestError('openingStatus',error);
+    }
+  } finally { updateControls(); }
+}
+
 let editUntil = 0, editClockOffset = 0, editTimer;
 let fastRead = null;
 const readURL = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
@@ -512,6 +567,12 @@ function updateControls() {
   $('loginButton').disabled = !onSite || Boolean(pending);
   const waiting=Boolean(pending || fastRead || resetBusy);
   $('refreshButton').disabled=waiting;
+  $('reloadOpening').disabled=waiting;
+  $('firstTime').disabled=$('secondTime').disabled=waiting || !opening;
+  $('saveOpening').disabled=waiting || !opening || (opening.enabled &&
+    $('firstTime').value===opening.first && $('secondTime').value===opening.second);
+  $('saveOpening').textContent=opening && !opening.enabled?'시간 제한 적용':'저장';
+  $('releaseOpening').disabled=waiting || !opening?.enabled;
   $('reloadEdit').disabled=waiting;
   $('editTime').disabled=waiting || !editUntil;
   $('saveEdit').disabled=waiting || !editUntil || $('editTime').value===asKst(editUntil);
@@ -522,7 +583,7 @@ function updateControls() {
 
 function gateway(action, params = {}) {
   if (!onSite || pending) {
-    return Promise.reject(new Error('총괄 관리자 요청을 시작할 수 없습니다.'));
+    return Promise.reject(new Error('총관리자 요청을 시작할 수 없습니다.'));
   }
 
   return new Promise((resolve, reject) => {
@@ -600,7 +661,7 @@ window.addEventListener('message', event => {
   if (response.ok === true) {
     pending.finish(null, response.data);
   } else {
-    const error = new Error(response.error || '총괄 관리자 요청에 실패했습니다.');
+    const error = new Error(String(response.error || '').replace(/총괄(?: 관리자)?/g,'총관리자') || '총관리자 요청에 실패했습니다.');
     error.code = response.code;
     error.lockUntil = response.lockUntil;
     error.serverTime = response.serverTime;
@@ -631,6 +692,9 @@ function resetSession(message = '', error = false) {
   fastRead?.abort();
   fastRead=null;
   readAccess=null;
+  opening=null;
+  $('firstTime').value=$('secondTime').value=$('openingSummary').textContent='';
+  status('openingStatus','');
   editUntil=0;
   displayDeadline();
   $('editTime').value='';
@@ -665,7 +729,7 @@ function resetSession(message = '', error = false) {
 
 function checkExpiry() {
   if (session && expiresAt <= Date.now()) {
-    resetSession('총괄 관리자 세션이 만료되었습니다. 다시 로그인해 주세요.', true);
+    resetSession('총관리자 세션이 만료되었습니다. 다시 로그인해 주세요.', true);
   }
 }
 
@@ -675,7 +739,7 @@ async function login() {
   const input = $('operationsCode');
   const code = input.value.trim().toUpperCase();
   if (!/^[A-F0-9]{16}$/.test(code)) {
-    status('loginStatus', '총괄 전용 코드 16자리를 확인하세요.', true);
+    status('loginStatus', '총관리자 전용 코드 16자리를 확인하세요.', true);
     input.focus();
     return;
   }
@@ -694,7 +758,7 @@ async function login() {
     expiryTimer = setTimeout(checkExpiry, expiresAt - Date.now());
     $('loginPanel').hidden = true;
     $('dashboard').hidden = false;
-    $('accessStatus').textContent = '총괄 관리자';
+    $('accessStatus').textContent = '총관리자';
     showView('overview');
     await refresh(result.overview);
   } catch (error) {
@@ -726,7 +790,7 @@ function validDate(value) {
 
 function showRequestError(id, error) {
   if (error.code === 'OPERATIONS_SESSION') {
-    resetSession('총괄 관리자 세션이 만료되었습니다. 다시 로그인해 주세요.', true);
+    resetSession('총관리자 세션이 만료되었습니다. 다시 로그인해 주세요.', true);
   } else {
     status(id, error.message, true);
   }
@@ -787,7 +851,7 @@ async function previewReset() {
     status('resetPreviewStatus', '현재 기록을 집계했습니다.');
   } catch (error) {
     if (session !== currentSession) return;
-    if (!error.code && /지원하지 않는 요청|총괄 관리자 요청을 처리하지 못했습니다/.test(error.message)) {
+    if (!error.code && /지원하지 않는 요청|총관리자 요청을 처리하지 못했습니다/.test(error.message)) {
       status('resetPreviewStatus', '초기화 사전 확인을 불러오지 못했습니다. 운영 Apps Script에 초기화 기능이 배포됐는지 확인해 주세요.', true);
     } else {
       showRequestError('resetPreviewStatus', error);
@@ -1071,6 +1135,10 @@ for (const button of document.querySelectorAll('.viewButton')) {
   button.addEventListener('click', () => {
     const id=button.getAttribute('aria-controls');
     showView(id);
+    if(id==='opening'){
+      if(pending || fastRead || resetBusy) status('openingStatus','진행 중인 요청이 끝나면 다시 조회를 눌러 주세요.');
+      else void loginSetting();
+    }
     if(id==='editing' && !editUntil)void reviewSetting();
   });
 }
@@ -1093,7 +1161,11 @@ $('searchForm').addEventListener('submit', event => {
 $('editTime').addEventListener('input', updateControls);
 $('editForm').addEventListener('submit', event => {event.preventDefault();void reviewSetting(true);});
 $('reloadEdit').addEventListener('click', () => reviewSetting());
-$('refreshButton').addEventListener('click', () => $('editing').hidden?refresh():reviewSetting());
+$('openingForm').addEventListener('input',updateControls);
+$('openingForm').addEventListener('submit',e=>{e.preventDefault();void loginSetting('save');});
+$('releaseOpening').addEventListener('click',()=>loginSetting('release'));
+$('reloadOpening').addEventListener('click',()=>loginSetting());
+$('refreshButton').addEventListener('click', () => !$('opening').hidden?loginSetting():$('editing').hidden?refresh():reviewSetting());
 $('logoutButton').addEventListener('click', logout);
 $('resetPreviewButton').addEventListener('click', previewReset);
 $('resetForm').addEventListener('submit', event => {
@@ -1108,7 +1180,7 @@ window.addEventListener('pageshow', checkExpiry);
 resetSession();
 updateControls();
 if (!onSite) {
-  status('loginStatus', '총괄 로그인을 사용하려면 운영 GitHub Pages에서 이 화면을 열어 주세요.');
+  status('loginStatus', '총관리자 로그인을 사용하려면 운영 GitHub Pages에서 이 화면을 열어 주세요.');
 }
 </script>
 </body>
