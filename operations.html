@@ -77,7 +77,10 @@
   .resetCounts { margin-top: 14px; }
 
   #opening .searchForm label { flex: 1 1 110px; min-width:0; }
-  #opening input { min-width:0; }
+  #opening input, #editing input { min-width:0; box-sizing:border-box; }
+  #opening .searchForm label.dateField, #editing .searchForm label.dateField { flex:1 1 172px; min-width:0; }
+  #editing .searchForm label { min-width:0; }
+  #opening .updated, #editing .updated { margin-top:8px; }
   #opening .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
   #openingSummary { margin-bottom:8px; font-weight:650; }
   .viewButton {
@@ -336,10 +339,11 @@
 
   <section id="opening" class="view" aria-labelledby="openingHeading" hidden>
     <div class="panel searchPanel">
-      <h2 id="openingHeading">학년별 로그인 시작 시각</h2>
+      <h2 id="openingHeading">학년별 로그인 일정</h2>
       <p id="openingSummary" class="low" role="status"></p>
-      <p class="updated">2026년 12월 24일 하루만 적용됩니다. 각 학년은 시작 시각부터 계속 로그인할 수 있습니다. 저장된 로그인과 관리자 접속은 그대로 유지됩니다.</p>
+      <p class="updated">선택한 날짜에만 학생의 새 로그인을 학년별 시작 시각까지 제한합니다. 저장된 로그인과 관리자 접속에는 적용되지 않습니다.</p>
       <form class="searchForm" id="openingForm">
+        <label class="dateField">적용 날짜<input type="date" min="1000-01-01" max="9999-12-31" required disabled id="openingDate"></label>
         <label>1학년 (한국 시간)<input id="firstTime" type="time" step="60" required disabled></label>
         <label>2학년 (한국 시간)<input id="secondTime" type="time" step="60" required disabled></label>
         <button class="primary" id="saveOpening" type="submit" disabled>저장</button>
@@ -358,7 +362,8 @@
       <p id="editSummary" class="low" role="status"></p>
       <p class="updated">마감 후에도 저장된 후기는 볼 수 있습니다. 처음 쓰는 후기는 재방문을 포함해 제출할 수 있으며 퇴장 QR도 발급됩니다.</p>
       <form class="searchForm" id="editForm">
-        <label>12월 24일 (한국 시간)
+        <label class="dateField">마감 날짜<input type="date" min="1000-01-01" max="9999-12-31" required disabled id="editDate"></label>
+        <label>마감 시각 (한국 시간)
           <input type="time" id="editTime" step="60" required disabled>
         </label>
         <button class="primary" id="saveEdit" type="submit" disabled>저장</button>
@@ -446,26 +451,34 @@ let resetTicket = '';
 let resetJob = null;
 let resetBusy = false;
 let readAccess = null;
+const kstDate=ms=>new Date(ms+9*3600000).toISOString().slice(0,10);
+function dateLabel(date) {
+  const [year,month,day]=date.split('-');
+  return year+'년 '+Number(month)+'월 '+Number(day)+'일';
+}
 let opening=null;
 async function loginSetting(mode='read') {
   checkExpiry();
   if(!session || pending || fastRead || resetBusy || (mode!=='read' && !opening))return;
   const current=session, save=mode!=='read', release=mode==='release';
+  const date=release?opening.date:$('openingDate').value;
   const first=release?opening.first:$('firstTime').value;
   const second=release?opening.second:$('secondTime').value;
   if(save && !window.confirm(release?'학년별 시간 제한을 해제하고 전 학년 로그인을 허용할까요?':
-    '12월 24일 로그인 시작 시각을 1학년 '+first+', 2학년 '+second+'로 적용할까요?'))return;
+    dateLabel(date)+' 로그인 시작 시각을 1학년 '+first+', 2학년 '+second+'로 적용할까요?'))return;
   status('openingStatus',save?'저장 중':'확인 중',false,true);
   try {
     const data=await gateway(save?'operationsSaveLoginSchedule':'operationsLoginSchedule',
-      {operationsSession:current,first,second,expected:opening?.revision??0,enabled:release?'0':'1'});
+      {operationsSession:current,date,first,second,expected:opening?.revision??0,enabled:release?'0':'1'});
     if(current!==session)return;
-    if(!Number.isSafeInteger(data?.revision)||typeof data.enabled!=='boolean'||
+    if(!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(data?.date) || !Number.isSafeInteger(data?.revision)||typeof data.enabled!=='boolean'||
       ![data.first,data.second].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))throw new Error('시작 시각을 다시 조회해 주세요.');
+    if(save && data.date!==date)throw new Error('적용 날짜를 다시 조회해 주세요.');
     opening=data;
+    $('openingDate').value=data.date;
     $('firstTime').value=data.first;
     $('secondTime').value=data.second;
-    $('openingSummary').textContent=data.enabled?'1학년 '+data.first+'부터 · 2학년 '+data.second+'부터':'시간 제한 해제 · 전 학년 로그인 가능';
+    $('openingSummary').textContent=data.enabled?dateLabel(data.date)+' · 1학년 '+data.first+'부터 · 2학년 '+data.second+'부터':'시간 제한 해제 · 전 학년 로그인 가능';
     status('openingStatus',save?'로그인 설정을 저장했습니다.':'');
   } catch(error) {
     if(current===session) {
@@ -486,7 +499,7 @@ function displayDeadline(){
   const left=editUntil-(Date.now()+editClockOffset);
   $('editSummary').dataset.closed=String(left<=0);
   $('editSummary').textContent=(left>0?'수정 가능 · ':'수정 마감 · ')+
-    '2026년 12월 24일 '+asKst(editUntil)+(left>0?' 마감':' 종료');
+    dateLabel(kstDate(editUntil))+' '+asKst(editUntil)+(left>0?' 마감':' 종료');
   if(left>0) editTimer=setTimeout(displayDeadline,Math.min(left,2147483647));
 }
 function asKst(ms){ return new Date(ms+9*3600000).toISOString().slice(11,16); }
@@ -495,6 +508,7 @@ function applyDeadline(data){
     throw new Error('마감 시각을 확인하지 못했습니다.');
   editUntil=data.editUntil;
   editClockOffset=data.serverTime-Date.now();
+  $('editDate').value=kstDate(editUntil);
   $('editTime').value=asKst(editUntil);
   displayDeadline();
   updateControls();
@@ -502,20 +516,21 @@ function applyDeadline(data){
 async function reviewSetting(save=false){
   checkExpiry();
   if(!session || pending || fastRead || (save && !editUntil))return;
-  const current=session, time=$('editTime').value;
+  const current=session, date=$('editDate').value, time=$('editTime').value;
   if(save){
-    if(time===asKst(editUntil))return;
-    const next=Date.parse('2026-12-24T'+time+':00+09:00');
+    if(date===kstDate(editUntil) && time===asKst(editUntil))return;
+    const next=Date.parse(date+'T'+time+':00+09:00');
     if(!Number.isSafeInteger(next))return;
     const now=Date.now()+editClockOffset;
     if((next<=now || editUntil<=now) && !window.confirm(next<=now?
-      '저장하면 즉시 후기 수정이 마감됩니다. 저장할까요?':'후기 수정을 '+time+'까지 다시 허용할까요?'))return;
+      '저장하면 즉시 후기 수정이 마감됩니다. 저장할까요?':'후기 수정을 '+dateLabel(date)+' '+time+'까지 다시 허용할까요?'))return;
   }
   status('editStatus',save?'마감 시각 저장 중':'마감 시각 확인 중',false,true);
   try{
     const result=await gateway(save?'operationsSaveReviewEditing':'operationsReviewEditing',
-      {operationsSession:current,time,expected:editUntil});
+      {operationsSession:current,date,time,expected:editUntil});
     if(session!==current)return;
+    if(save && kstDate(result.editUntil)!==date)throw new Error('마감 날짜를 다시 조회해 주세요.');
     applyDeadline(result);
     status('editStatus',save?'마감 시각을 저장했습니다.':'');
   }catch(error){
@@ -568,14 +583,15 @@ function updateControls() {
   const waiting=Boolean(pending || fastRead || resetBusy);
   $('refreshButton').disabled=waiting;
   $('reloadOpening').disabled=waiting;
-  $('firstTime').disabled=$('secondTime').disabled=waiting || !opening;
-  $('saveOpening').disabled=waiting || !opening || (opening.enabled &&
+  $('openingDate').disabled=$('firstTime').disabled=$('secondTime').disabled=waiting || !opening;
+  $('saveOpening').disabled=waiting || !opening || !$('openingForm').matches(':valid') || (opening.enabled && $('openingDate').value===opening.date &&
     $('firstTime').value===opening.first && $('secondTime').value===opening.second);
   $('saveOpening').textContent=opening && !opening.enabled?'시간 제한 적용':'저장';
   $('releaseOpening').disabled=waiting || !opening?.enabled;
   $('reloadEdit').disabled=waiting;
-  $('editTime').disabled=waiting || !editUntil;
-  $('saveEdit').disabled=waiting || !editUntil || $('editTime').value===asKst(editUntil);
+  $('editDate').disabled=$('editTime').disabled=waiting || !editUntil;
+  $('saveEdit').disabled=waiting || !editUntil || !$('editForm').matches(':valid') ||
+    ($('editDate').value===kstDate(editUntil) && $('editTime').value===asKst(editUntil));
   $('searchButton').disabled = waiting;
   $('resetPreviewButton').disabled = waiting;
   $('resetRunButton').disabled = waiting;
@@ -693,11 +709,11 @@ function resetSession(message = '', error = false) {
   fastRead=null;
   readAccess=null;
   opening=null;
-  $('firstTime').value=$('secondTime').value=$('openingSummary').textContent='';
+  $('openingDate').value=$('firstTime').value=$('secondTime').value=$('openingSummary').textContent='';
   status('openingStatus','');
   editUntil=0;
   displayDeadline();
-  $('editTime').value='';
+  $('editDate').value=$('editTime').value='';
   status('editStatus','');
   expiresAt = 0;
   clearTimeout(expiryTimer);
@@ -1158,7 +1174,9 @@ $('searchForm').addEventListener('submit', event => {
   event.preventDefault();
   void searchStudent();
 });
-$('editTime').addEventListener('input', updateControls);
+$('editForm').addEventListener('input', updateControls);
+$('editForm').addEventListener('change', updateControls);
+$('openingForm').addEventListener('change', updateControls);
 $('editForm').addEventListener('submit', event => {event.preventDefault();void reviewSetting(true);});
 $('reloadEdit').addEventListener('click', () => reviewSetting());
 $('openingForm').addEventListener('input',updateControls);
