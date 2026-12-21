@@ -922,7 +922,7 @@ nav {
 <script>
 'use strict';
 
-const APP_VERSION = '3.48';
+const APP_VERSION = '3.49';
 const CLOUD_API = 'https://festival-api-18896020742.asia-northeast3.run.app/api';
 
 async function cloudRequest(action, data, timeoutMs, controller = new AbortController()) {
@@ -1562,7 +1562,8 @@ function renderOpening() {
   $('loginBtn').disabled=busy || waiting;
   $('openingNotice').hidden=!waiting;
   if(!waiting)return false;
-  const text=id[0]+'학년은 12월 24일 '+s[key]+'부터 로그인할 수 있습니다.';
+  const [year,month,day]=new Date(s[key+'At']+9*3600000).toISOString().slice(0,10).split('-');
+  const text=id[0]+'학년은 '+year+'년 '+Number(month)+'월 '+Number(day)+'일 '+s[key]+'부터 로그인할 수 있습니다.';
   if($('openingText').textContent!==text)$('openingText').textContent=text;
   const seconds=Math.ceil(left/1000);
   $('openingRemaining').textContent=Math.floor(seconds/60)+'분 '+String(seconds%60).padStart(2,'0')+'초 남음 · ';
